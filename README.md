@@ -342,4 +342,4 @@ El acceso a cámara y ubicación está implementado para la evidencia y el check
 
 - **Asignatura**: Desarrollo de Aplicaciones Móviles (DSY1105)
 - **Institución**: Duoc UC
-- **Integrante**: Amaro Barria, Felipe Hernadez
+- **Integrante**: Amaro Barria, Felipe Hernadez.
