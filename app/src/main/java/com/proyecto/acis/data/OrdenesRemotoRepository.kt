@@ -1,13 +1,23 @@
 package com.proyecto.acis.data
 
 import com.proyecto.acis.data.remote.ApiClient
+import com.proyecto.acis.data.remote.CheckInApiRequest
 import com.proyecto.acis.data.remote.EstadoOrdenRequest
+import com.proyecto.acis.data.remote.InformeApiRequest
+import com.proyecto.acis.data.remote.IntervencionesApi
 import com.proyecto.acis.data.remote.OrdenApiDto
 import com.proyecto.acis.data.remote.OrdenRequestApi
 import com.proyecto.acis.data.remote.OrdenesApi
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
 
 /** Acceso REST a ot-gestion; SQLite queda como caché local para la interfaz y el modo sin conexión. */
-class OrdenesRemotoRepository(private val api: OrdenesApi = ApiClient.ordenes) {
+class OrdenesRemotoRepository(
+    private val api: OrdenesApi = ApiClient.ordenes,
+    private val intervencionesApi: IntervencionesApi = ApiClient.intervenciones,
+) {
     suspend fun listar(token: String): List<OrdenApiDto> = api.listar(bearer(token))
 
     suspend fun buscar(token: String, codigoOt: String): OrdenApiDto =
@@ -55,6 +65,19 @@ class OrdenesRemotoRepository(private val api: OrdenesApi = ApiClient.ordenes) {
         bearer(token), codigoOt,
         EstadoOrdenRequest(estado.name, observacionCliente, respuestaTecnico),
     )
+
+    suspend fun checkIn(token: String, codigoOt: String, ubicacionCheckIn: String?) =
+        intervencionesApi.checkIn(bearer(token), CheckInApiRequest(codigoOt, ubicacionCheckIn))
+
+    suspend fun enviarInforme(token: String, codigoOt: String, diagnostico: String, actividad: String, materiales: String) =
+        intervencionesApi.informe(bearer(token), InformeApiRequest(codigoOt, diagnostico, actividad, materiales))
+
+    suspend fun subirFoto(token: String, codigoOt: String, archivo: File) {
+        val parte = MultipartBody.Part.createFormData(
+            "file", archivo.name, archivo.asRequestBody("image/jpeg".toMediaType()),
+        )
+        intervencionesApi.subirFoto(bearer(token), codigoOt, parte)
+    }
 
     suspend fun borrar(token: String, codigoOt: String) = api.borrar(bearer(token), codigoOt)
 

@@ -4,27 +4,28 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.proyecto.acis.domain.AutenticacionRepository
 import com.proyecto.acis.session.SesionActual
+import com.proyecto.acis.ui.state.LoginUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Estado del acceso, separado de los formularios y errores de las órdenes. */
-data class EstadoAcceso(
-    val cargado: Boolean = false,
-    val ocupado: Boolean = false,
-    val error: String? = null,
-)
-
 class SesionViewModel(
     private val repository: AutenticacionRepository,
     private val sesion: SesionActual,
 ) : ViewModel() {
-    private val _estado = MutableStateFlow(EstadoAcceso())
+    private val _estado = MutableStateFlow(LoginUiState())
     val estado = _estado.asStateFlow()
     val usuario = sesion.usuario
 
-    init { cargar() }
+    init {
+        viewModelScope.launch {
+            sesion.usuario.collect { cuenta ->
+                _estado.value = _estado.value.copy(usuario = cuenta)
+            }
+        }
+        cargar()
+    }
 
     fun cargar() = ejecutar {
         repository.preparar()
@@ -40,13 +41,11 @@ class SesionViewModel(
             if (cuenta == null || !cuenta.activo) {
                 _estado.value = _estado.value.copy(error = "Correo o contraseña incorrectos, o cuenta inactiva.")
             } else {
-                // Solo guardar la sesión después de validar que la cuenta está activa.
                 sesion.actualizar(cuenta, resultado.token)
             }
         }
     }
 
-    // El coordinador de UI limpia primero los borradores y evita salir durante una escritura de OT.
     fun cerrarSesion() {
         if (_estado.value.ocupado) return
         sesion.actualizar(null)
