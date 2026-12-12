@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import com.proyecto.acis.ui.OrdenesViewModel
 import com.proyecto.acis.ui.state.FormularioDetalle
 import com.proyecto.acis.ui.components.*
+import com.proyecto.acis.domain.MedidorSla
 
 /**
  * Pantalla de detalle e intervención técnica de una Orden de Trabajo.
@@ -147,6 +148,9 @@ internal fun DetalleOrden(
                     CampoDetalle("Tipo de trabajo", orden.tipo.etiqueta)
                     PrioridadBadge(orden.prioridad)
                     CampoDetalle("Fecha programada", orden.fechaProgramada)
+                    val medicionSla = MedidorSla.medir(orden)
+                    CampoDetalle("SLA del técnico", medicionSla.estadoPlazo)
+                    medicionSla.tiempoAtencion?.let { CampoDetalle("Tiempo real de atención", it) }
                     CampoDetalle("Trabajo solicitado", orden.descripcion)
                     if (orden.tecnico.isNotBlank()) CampoDetalle("Técnico", viewModel.etiquetaTecnico(orden.tecnico))
                     if (orden.checkIn.isNotBlank()) CampoDetalle("Check-in", orden.checkIn)

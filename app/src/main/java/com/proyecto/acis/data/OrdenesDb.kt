@@ -9,7 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper
 /**
  * Gestor de la base de datos SQLite local para el almacenamiento persistente de OTs sin conexión.
  */
-class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOpenHelper(context, nombre, null, 6) {
+class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOpenHelper(context, nombre, null, 7) {
     // La primera apertura crea órdenes, usuarios y configuración; las OTs demo las carga el repositorio.
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -38,6 +38,7 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
             )
         """.trimIndent())
         crearUsuarios(db)
+        crearColaSync(db)
     }
 
     // Actualización progresiva del esquema de la base de datos
@@ -70,7 +71,38 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
                 put("sal", sal); put("hash", Claves.derivar(CuentasPrueba.CLAVE, sal))
             }, SQLiteDatabase.CONFLICT_IGNORE)
         }
+        if (oldVersion < 7) crearColaSync(db)
     }
+
+    private fun crearColaSync(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS operaciones_pendientes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                codigoOt TEXT NOT NULL,
+                tipo TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                creadoEn INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+
+    fun encolarOperacion(codigoOt: String, tipo: TipoOperacionSync, payload: String): Long =
+        writableDatabase.insertOrThrow("operaciones_pendientes", null, ContentValues().apply {
+            put("codigoOt", codigoOt); put("tipo", tipo.name); put("payload", payload)
+            put("creadoEn", System.currentTimeMillis())
+        })
+
+    fun leerOperacionesPendientes(): List<OperacionPendiente> = readableDatabase.query(
+        "operaciones_pendientes", null, null, null, null, null, "id ASC",
+    ).use { cursor -> buildList {
+        while (cursor.moveToNext()) add(OperacionPendiente(
+            cursor.getLong(cursor.getColumnIndexOrThrow("id")), cursor.valor("codigoOt"),
+            TipoOperacionSync.valueOf(cursor.valor("tipo")), cursor.valor("payload"),
+        ))
+    } }
+
+    fun completarOperacion(id: Long): Boolean =
+        writableDatabase.delete("operaciones_pendientes", "id = ?", arrayOf(id.toString())) == 1
 
     // Crea cuentas demo y una tabla de marcas para recordar la inicialización de los datos.
     private fun crearUsuarios(db: SQLiteDatabase) {

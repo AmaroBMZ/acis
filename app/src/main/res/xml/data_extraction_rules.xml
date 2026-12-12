@@ -5,15 +5,12 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- Excluye la base de órdenes (incluye coordenadas) y las fotos de evidencia. -->
+        <exclude domain="database" path="acis_ordenes.db" />
+        <exclude domain="file" path="evidencias/" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="database" path="acis_ordenes.db" />
+        <exclude domain="file" path="evidencias/" />
     </device-transfer>
-    -->
 </data-extraction-rules>

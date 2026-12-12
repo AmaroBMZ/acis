@@ -6,8 +6,7 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- Evidencias y datos de ubicación no deben copiarse a backups de Android. -->
+    <exclude domain="database" path="acis_ordenes.db" />
+    <exclude domain="file" path="evidencias/" />
 </full-backup-content>

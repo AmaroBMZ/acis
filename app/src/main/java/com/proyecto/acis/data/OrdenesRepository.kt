@@ -449,4 +449,10 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
     suspend fun responderObservacion(id: String, respuesta: String) = enIo { responderObservacionInterno(id, respuesta) }
     suspend fun aprobar(id: String) = enIo { aprobarInterno(id) }
     suspend fun borrar(id: String) = enIo { borrarInterno(id) }
+
+    suspend fun encolarOperacion(codigoOt: String, tipo: TipoOperacionSync, payload: String) = enIo {
+        database.encolarOperacion(codigoOt, tipo, payload)
+    }
+    suspend fun operacionesPendientes() = enIo { database.leerOperacionesPendientes() }
+    suspend fun completarOperacion(id: Long) = enIo { database.completarOperacion(id) }
 }

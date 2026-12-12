@@ -6,6 +6,8 @@ import com.proyecto.acis.data.EstadoOt
 import com.proyecto.acis.data.OrdenTrabajo
 import com.proyecto.acis.data.OrdenesRemotoRepository
 import com.proyecto.acis.data.OrdenesRepository
+import com.proyecto.acis.data.OfflineSyncCoordinator
+import com.proyecto.acis.data.TipoOperacionSync
 import com.proyecto.acis.data.Perfil
 import com.proyecto.acis.data.PrioridadOt
 import com.proyecto.acis.data.TipoOt
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import org.json.JSONObject
 import java.io.IOException
 
 /**
@@ -37,6 +40,7 @@ class OrdenesViewModel(
     private val sesion: SesionActual,
     private val usuariosRemotos: UsuariosRepository? = null,
     private val ordenesRemotas: OrdenesRemotoRepository? = null,
+    private val sincronizadorOffline: OfflineSyncCoordinator? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(OrdenesUiState())
     val uiState: StateFlow<OrdenesUiState> = _uiState.asStateFlow()
@@ -81,6 +85,7 @@ class OrdenesViewModel(
                     if (!token.isNullOrBlank()) {
                         try {
                             repository.cargar()
+                            sincronizadorOffline?.sincronizarAntesDeRefrescar()
                             remoto.cargar(token)
                             val lista = ordenesRemotas?.listar(token)?.map { it.aDominio() }
                             if (lista != null) repository.reemplazarDesdeServidor(lista)
@@ -273,23 +278,29 @@ class OrdenesViewModel(
         val token = sesion.token.value ?: throw IllegalStateException("Sesión vencida")
         val orden = ordenes.value.firstOrNull { it.id == id } ?: throw IllegalStateException("OT no disponible")
         if (orden.estado == EstadoOt.ASIGNADA) {
-            val remote = ordenesRemotas
-            if (remote != null) {
-                repository.guardarDesdeServidor(remote.cambiarEstado(token, id, EstadoOt.ACEPTADA).aDominio())
-            } else if (!repository.aceptar(id)) {
+            if (!repository.aceptar(id)) {
                 throw IllegalStateException("No se pudo aceptar la OT")
             }
         } else if (orden.estado != EstadoOt.ACEPTADA) {
             throw IllegalStateException("La OT no está asignada para iniciar")
         }
-        if (ordenesRemotas != null) {
+        if (!repository.iniciarVisita(id, ubicacion)) throw IllegalStateException("No se pudo guardar el check-in local")
+        var pendienteSync = false
+        if (ordenesRemotas != null) try {
+            if (orden.estado == EstadoOt.ASIGNADA) ordenesRemotas.cambiarEstado(token, id, EstadoOt.ACEPTADA)
             ordenesRemotas.checkIn(token, id, ubicacion)
             refrescarDesdeServidor(id)
-        } else repository.iniciarVisita(id, ubicacion)
+        } catch (error: IOException) {
+            repository.encolarOperacion(id, TipoOperacionSync.CHECK_IN,
+                JSONObject().put("ubicacion", ubicacion ?: "").toString())
+            pendienteSync = true
+            sincronizadorOffline?.intentarAhora()
+        }
 
         val guardado = ordenes.value.firstOrNull { it.id == id }?.estado == EstadoOt.EN_VISITA
         val msg = id to when {
             !guardado -> "No se pudo iniciar la visita."
+            pendienteSync -> "Check-in guardado; se sincronizará al recuperar conexión."
             ubicacion == null -> "Check-in registrado sin ubicación."
             else -> "Check-in registrado con ubicación."
         }
@@ -320,12 +331,22 @@ class OrdenesViewModel(
     private suspend fun guardarFotoInterno(id: String, nombre: String): Boolean {
         val token = sesion.token.value ?: throw IllegalStateException("Sesión vencida")
         val archivo = repository.archivoFoto(nombre) ?: return false
-        if (ordenesRemotas != null) {
-            ordenesRemotas.subirFoto(token, id, archivo)
-        }
         val guardado = repository.guardarFoto(id, nombre)
-        if (guardado && ordenesRemotas != null) refrescarDesdeServidor(id)
-        val msg = id to if (guardado) "Foto enviada al servidor y guardada en esta OT." else "No se pudo guardar la foto."
+        var pendienteSync = false
+        if (guardado && ordenesRemotas != null) try {
+            ordenesRemotas.subirFoto(token, id, archivo)
+            refrescarDesdeServidor(id)
+        } catch (error: IOException) {
+            repository.encolarOperacion(id, TipoOperacionSync.FOTO, JSONObject().put("nombre", nombre).toString())
+            pendienteSync = true
+            sincronizadorOffline?.intentarAhora()
+        }
+        val msg = id to when {
+            !guardado -> "No se pudo guardar la foto."
+            pendienteSync -> "Foto guardada localmente; se sincronizará al recuperar conexión."
+            ordenesRemotas != null -> "Foto guardada y enviada al servidor."
+            else -> "Foto guardada en este dispositivo."
+        }
         _uiState.value = _uiState.value.copy(mensajeDetalle = msg)
         return guardado
     }
@@ -337,14 +358,26 @@ class OrdenesViewModel(
             return false
         }
         val token = sesion.token.value ?: throw IllegalStateException("Sesión vencida")
-        if (ordenesRemotas != null) {
+        val guardadoLocal = repository.enviarInforme(id, diagnostico, actividad, materiales)
+        if (!guardadoLocal) return false
+        var pendienteSync = false
+        if (ordenesRemotas != null) try {
             ordenesRemotas.enviarInforme(token, id, diagnostico, actividad, materiales)
             refrescarDesdeServidor(id)
-        } else {
-            repository.enviarInforme(id, diagnostico, actividad, materiales)
+        } catch (error: IOException) {
+            repository.encolarOperacion(id, TipoOperacionSync.INFORME, JSONObject()
+                .put("diagnostico", diagnostico.trim()).put("actividad", actividad.trim())
+                .put("materiales", materiales.trim()).toString())
+            pendienteSync = true
+            sincronizadorOffline?.intentarAhora()
         }
         val guardado = ordenes.value.firstOrNull { it.id == id }?.estado == EstadoOt.PENDIENTE_CONFORMIDAD
-        val msg = id to if (guardado) "Informe enviado al servidor para revisión." else "No se pudo finalizar la visita."
+        val msg = id to when {
+            !guardado -> "No se pudo finalizar la visita."
+            pendienteSync -> "Informe guardado localmente; se sincronizará al recuperar conexión."
+            ordenesRemotas != null -> "Informe enviado al servidor para revisión."
+            else -> "Informe guardado en este dispositivo."
+        }
         _uiState.value = _uiState.value.copy(
             mensajeDetalle = msg,
             ordenInformeConErrores = if (guardado) null else _uiState.value.ordenInformeConErrores,
