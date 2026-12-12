@@ -33,6 +33,9 @@ class SesionViewModelTest {
         var fallaAcceso = false
         var resultado: SesionAutenticada? = null
         var llamadas = 0
+        var solicitudesRecuperacion = 0
+        var clavesRestablecidas = 0
+        var perfilResultado: SesionAutenticada? = null
         var espera: CompletableDeferred<Unit>? = null
         override suspend fun preparar() { check(!fallaCarga) }
         override suspend fun autenticar(correo: String, clave: String): SesionAutenticada? {
@@ -41,6 +44,9 @@ class SesionViewModelTest {
             check(!fallaAcceso)
             return resultado
         }
+        override suspend fun solicitarRecuperacion(identificador: String) { solicitudesRecuperacion++ }
+        override suspend fun restablecerClave(token: String, nuevaClave: String) { clavesRestablecidas++ }
+        override suspend fun actualizarPerfil(token: String, nombre: String, email: String, claveActual: String, nuevaClave: String) = perfilResultado
     }
 
     @Before fun preparar() { Dispatchers.setMain(dispatcher) }
@@ -121,5 +127,35 @@ class SesionViewModelTest {
         assertNull(sesion.usuario.value)
         assertTrue(vm.estado.value.cargado)
         assertNull(vm.estado.value.error)
+    }
+
+    @Test fun recuperacionSolicitaCorreoYRestableceClaveConToken() = runTest(dispatcher) {
+        val vm = SesionViewModel(fuente, sesion)
+        advanceUntilIdle()
+        vm.solicitarRecuperacion("cliente@acis.cl")
+        advanceUntilIdle()
+        assertEquals(1, fuente.solicitudesRecuperacion)
+        assertNotNull(vm.estado.value.mensajeCuenta)
+        vm.restablecerClave("token-temporal", "ClaveNueva123")
+        advanceUntilIdle()
+        assertEquals(1, fuente.clavesRestablecidas)
+        assertTrue(vm.estado.value.mensajeCuenta!!.contains("restablecida"))
+    }
+
+    @Test fun alGuardarPerfilActualizaIdentidadYJwtRenovado() = runTest(dispatcher) {
+        fuente.resultado = SesionAutenticada(cuenta, "jwt-anterior")
+        val vm = SesionViewModel(fuente, sesion)
+        advanceUntilIdle()
+        vm.iniciarSesion("cliente@acis.cl", "clave")
+        advanceUntilIdle()
+        val actualizado = cuenta.copy(correo = "nuevo@acis.cl", nombre = "Nombre actualizado")
+        fuente.perfilResultado = SesionAutenticada(actualizado, "jwt-renovado")
+
+        vm.actualizarPerfil(actualizado.nombre, actualizado.correo, "", "")
+        advanceUntilIdle()
+
+        assertEquals(actualizado, sesion.usuario.value)
+        assertEquals("jwt-renovado", sesion.token.value)
+        assertTrue(vm.estado.value.perfilGuardado)
     }
 }

@@ -14,13 +14,13 @@ Esta aplicación reemplaza los registros en papel y mensajería por una solució
 
 ##  Funcionalidades Principales
 
-La aplicación ofrece cuatro roles locales: administrador, planificador, técnico y cliente. Los tres últimos participan del ciclo de una Orden de Trabajo.
+La aplicación trabaja con cuatro roles de cuenta: administrador, planificador, técnico y cliente. La identidad, las cuentas y las órdenes tienen como fuente de verdad los microservicios; SQLite conserva una caché local de órdenes y preferencias. Los tres últimos participan del ciclo de una Orden de Trabajo.
 
 ### Administración de cuentas
 
 El administrador registra cuentas, consulta las existentes, cambia sus roles y las activa o desactiva mediante `auth-users`. No administra órdenes y no puede desactivar su propia cuenta ni quitarse el rol administrador. Las cuentas quedan guardadas en el backend.
 
-**Registrar usuario** solicita nombre completo, correo, rol, contraseña inicial y confirmación. La cuenta queda activa y puede ingresar con esas credenciales. Se validan campos, correo único (sin distinguir mayúsculas) y contraseña de 8 a 128 caracteres con letras y números; se guarda únicamente sal y hash PBKDF2. Cancelar descarta el alta. No existe registro público, recuperación ni cambio obligatorio de contraseña inicial.
+**Registrar usuario** solicita nombre completo, correo, rol, contraseña inicial y confirmación. La cuenta queda activa y puede ingresar con esas credenciales. Se validan campos, correo único (sin distinguir mayúsculas) y contraseña de 8 a 128 caracteres con letras y números; se guarda únicamente sal y hash PBKDF2. Cancelar descarta el alta. El registro público queda limitado a clientes; la recuperación de contraseña se realiza con un token temporal enviado por correo.
 
 Las órdenes guardan el correo del técnico asignado. El planificador puede seleccionar técnicos activos del catálogo remoto. Esta etapa no incorpora borrado físico de cuentas: se conserva la desactivación.
 
@@ -48,9 +48,9 @@ Las órdenes guardan el correo del técnico asignado. El planificador puede sele
 - **Lenguaje**: Kotlin
 - **UI**: Jetpack Compose con **Material Design 3**
 - **Arquitectura**: MVVM (Model-View-ViewModel) con separación en paquetes `ui`, `domain` y `data`. Sesión, órdenes y administración de cuentas tienen ViewModels separados; las cuentas cuentan con contrato propio. La separación por capas es parcial: el dominio todavía depende de modelos definidos en `data` y la persistencia de cuentas y órdenes sigue concentrada en `OrdenesRepository` y `OrdenesDb`.
-- **Persistencia Local**: Base de datos **SQLite** (`SQLiteOpenHelper`) para soporte offline
+- **Persistencia móvil**: SQLite (`SQLiteOpenHelper`) conserva la caché local de órdenes y datos de interfaz; las operaciones remotas necesitan conexión al gateway.
 - **Corutinas**: `viewModelScope`, `Dispatchers.IO` y `Mutex` para operaciones de persistencia sin bloquear la interfaz.
-- **Acceso local**: usuarios en SQLite, contraseñas derivadas con sal y permisos por rol y propietario de la OT.
+- **Backend**: autenticación JWT, usuarios y órdenes mediante `auth-users`, `ot-gestion` y `terain-photo`; PostgreSQL es la base persistente.
 - **Recursos Nativos**:
   - `LocationManager` (Permisos de ubicación puntual)
   - `FileProvider` (Cámara nativa y evidencias fotográficas)
@@ -149,7 +149,7 @@ Al pulsar **Salir**, los cuatro roles ven **¿Cerrar sesión?**, con **Cancelar*
 
 La administración tiene su propio `UsuariosViewModel` y contrato `UsuariosRepository`; `ValidadorUsuario` concentra las reglas de alta. Las cuentas y las órdenes se consultan a través de repositorios remotos; la persistencia local de órdenes funciona como caché.
 
-Para estudiar el recorrido: `LoginScreen` → `SesionViewModel` → `AutenticacionRepository` → `AutenticacionLocalRepository` → repositorio/SQLite. La identidad resultante se publica en `SesionActual`; las órdenes consultan esa misma identidad para aplicar permisos.
+Para estudiar el recorrido remoto: `LoginScreen` → `SesionViewModel` → `AutenticacionRepository` → `AutenticacionRemotaRepository` → gateway/`auth-users`. La identidad se publica en `SesionActual`. Para órdenes: pantalla → `OrdenesViewModel` → `OrdenesRepository` → API; la respuesta actualiza la caché SQLite.
 
 Aunque los archivos están bajo `src/main/java`, el código de la aplicación está escrito en **Kotlin** (`.kt`). Los comentarios explican responsabilidades, estado y decisiones dentro de cada bloque.
 
@@ -322,15 +322,40 @@ Las pruebas de persistencia utilizan bases temporales con nombres `test-<UUID>.d
 
 ## Integración actual con los microservicios
 
-La aplicación ya inicia sesión contra `auth-users`, consulta y administra usuarios, y crea, consulta, edita y elimina órdenes mediante el gateway y `ot-gestion`. El selector de órdenes permite elegir clientes y técnicos registrados. El check-in, el informe y la foto se envían a `terain-photo`; los datos de intervención y el nombre de la evidencia se sincronizan con la orden en `ot-gestion`.
+La aplicación inicia sesión contra `auth-users`, consulta y administra usuarios, y crea, consulta, edita y elimina órdenes mediante el gateway y `ot-gestion`. PostgreSQL es la persistencia autoritativa; SQLite funciona como caché local, no como modo completo de trabajo sin conexión. El selector permite elegir clientes y técnicos registrados. El check-in, el informe y la foto se envían a `terain-photo`; la intervención se sincroniza con la orden.
+
+El inicio de sesión incluye recuperación por token enviado por SMTP y perfil editable para los cuatro roles. Al cambiar el correo, `auth-users` entrega un JWT renovado y la app actualiza su sesión. En Docker Compose, Mailpit captura los correos de desarrollo en `http://localhost:8025`.
+
+Al abrir el detalle técnico de una orden que ya tiene check-in con coordenadas, Retrofit consulta Open-Meteo para mostrar temperatura, humedad y código WMO actuales. Si el check-in no tiene coordenadas, esa tarjeta no aparece.
 
 ## Pendientes para la entrega de la pauta
 
-- Integrar una API pública externa mediante Retrofit; la app por ahora se comunica con sus propios microservicios.
-- Medir la cobertura y alcanzar el 80 % exigido. Las pruebas aprobadas en ejecuciones anteriores no acreditan ese porcentaje para esta versión.
-- Generar y entregar una APK release firmada. En el proyecto solo se encontró una APK debug.
-- Adjuntar evidencia de pruebas en dispositivo, de la ejecución de los servicios, de endpoints y de la firma de la APK. La compilación de Android de esta revisión no pudo completarse porque Gradle no logró conectarse a su proceso local.
-- Revisar este README y `docs/VALIDACION.md` antes de entregar: contienen resultados históricos que no representan una ejecución de esta versión.
+- El reporte combinado actualizado mide **46.99 % de instrucciones** en todo el bytecode y **93.35 % en `domain`**. La pauta fija 80 % para la lógica; no se debe presentar la cobertura total como si alcanzara esa meta. Revisa el alcance definido por la pauta y el detalle en [VALIDACION.md](docs/VALIDACION.md).
+- La prueba instrumentada y el reporte se ejecutaron en el emulador. La revisión de recorridos físicos, cámara y ubicación queda para la validación manual en teléfono.
+- La APK release ya está compilada y su firma verificada. Revisa la URL de despliegue y conserva una copia de `app/release-signing/acis-release.p12` y `keystore.properties` fuera del repositorio; si se pierde esa clave no se podrán firmar actualizaciones compatibles.
+- Adjuntar evidencia de la ejecución de microservicios, persistencia PostgreSQL, endpoints y cobertura para la evaluación.
+
+### Prueba y reporte de cobertura
+
+Con el backend y un emulador iniciados, fija el serial para que Gradle no intente instalar la APK instrumentada en todos los dispositivos conectados:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:ANDROID_SERIAL = 'emulator-5554'
+.\gradlew.bat testDebugUnitTest createDebugCoverageReport jacocoCombinedCoverageReport
+```
+
+El HTML combinado queda en `app/build/reports/jacoco/jacocoCombinedCoverageReport/html/index.html`.
+
+### APK release firmada
+
+El proyecto lee la configuración local desde `keystore.properties`, que está ignorado por Git. Se generó una clave local en `app/release-signing/acis-release.p12`, también ignorada. Para reconstruir con la URL del gateway disponible durante la demo:
+
+```powershell
+.\gradlew.bat assembleRelease -PACIS_RELEASE_API_BASE_URL=https://<gateway-publico>/
+```
+
+APK generada: `app/build/outputs/apk/release/app-release.apk`.
 
 La administración de cuentas tiene `UsuariosViewModel` y `UsuariosRepository`, aunque ambos flujos aún comparten internamente `OrdenesRepository` y `OrdenesDb`; esa separación de persistencia puede mejorarse. El administrador desactiva cuentas, pero no las borra.
 

@@ -2,6 +2,7 @@ package com.proyecto.acis.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.proyecto.acis.BuildConfig
 import com.proyecto.acis.domain.AutenticacionRepository
 import com.proyecto.acis.session.SesionActual
 import com.proyecto.acis.ui.state.LoginUiState
@@ -9,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.IOException
 import retrofit2.HttpException
 
 class SesionViewModel(
@@ -53,6 +55,40 @@ class SesionViewModel(
         _estado.value = _estado.value.copy(error = null)
     }
 
+    fun solicitarRecuperacion(identificador: String) = ejecutar {
+        if (identificador.isBlank()) {
+            _estado.value = _estado.value.copy(error = "Ingresa tu correo o RUT.")
+            return@ejecutar
+        }
+        repository.solicitarRecuperacion(identificador.trim())
+        _estado.value = _estado.value.copy(mensajeCuenta = "Si la cuenta existe, enviaremos instrucciones a su correo. Revisa también el correo de prueba en Mailpit.")
+    }
+
+    fun restablecerClave(token: String, nuevaClave: String) = ejecutar {
+        if (token.isBlank() || nuevaClave.length < 6) {
+            _estado.value = _estado.value.copy(error = "Ingresa el token y una contraseña de al menos 6 caracteres.")
+            return@ejecutar
+        }
+        repository.restablecerClave(token.trim(), nuevaClave)
+        _estado.value = _estado.value.copy(mensajeCuenta = "Contraseña restablecida. Ya puedes iniciar sesión.")
+    }
+
+    fun actualizarPerfil(nombre: String, email: String, claveActual: String, nuevaClave: String) = ejecutar {
+        _estado.value = _estado.value.copy(perfilGuardado = false, mensajeCuenta = null)
+        val token = sesion.token.value
+        if (token.isNullOrBlank() || nombre.isBlank() || email.isBlank()) {
+            _estado.value = _estado.value.copy(error = "Nombre y correo son obligatorios.", perfilGuardado = false)
+            return@ejecutar
+        }
+        val actualizado = repository.actualizarPerfil(token, nombre, email, claveActual, nuevaClave)
+        if (actualizado == null || actualizado.token.isNullOrBlank()) {
+            _estado.value = _estado.value.copy(error = "No se pudo actualizar el perfil.", perfilGuardado = false)
+            return@ejecutar
+        }
+        sesion.actualizar(actualizado.usuario, actualizado.token)
+        _estado.value = _estado.value.copy(perfilGuardado = true, error = null)
+    }
+
     private fun ejecutar(accion: suspend () -> Unit) {
         if (_estado.value.ocupado) return
         _estado.value = _estado.value.copy(ocupado = true, error = null)
@@ -62,11 +98,28 @@ class SesionViewModel(
             } catch (cancelada: CancellationException) {
                 throw cancelada
             } catch (error: HttpException) {
-                val mensaje = if (error.code() == 401) "Correo o contraseña incorrectos."
-                else "No se pudo completar la operación. Inténtalo nuevamente."
-                _estado.value = _estado.value.copy(error = mensaje)
-            } catch (_: Exception) {
-                _estado.value = _estado.value.copy(error = "No se pudo completar la operación. Inténtalo nuevamente.")
+                val mensaje = when (error.code()) {
+                    401 -> "Correo o contraseña incorrectos."
+                    404 -> "El gateway no encuentra la ruta solicitada (HTTP 404)."
+                    502, 503, 504 -> "El backend no está disponible (HTTP ${error.code()})."
+                    else -> if (BuildConfig.DEBUG) "El servidor respondió HTTP ${error.code()}."
+                    else "No se pudo completar la operación. Inténtalo nuevamente."
+                }
+                _estado.value = _estado.value.copy(error = mensaje, mensajeCuenta = null, perfilGuardado = false)
+            } catch (error: IOException) {
+                val mensaje = if (BuildConfig.DEBUG) {
+                    "No se pudo conectar al servidor (red: ${error.javaClass.simpleName}). Revisa la URL y el port forwarding."
+                } else {
+                    "No se pudo conectar con el servidor. Inténtalo nuevamente."
+                }
+                _estado.value = _estado.value.copy(error = mensaje, mensajeCuenta = null, perfilGuardado = false)
+            } catch (error: Exception) {
+                val mensaje = if (BuildConfig.DEBUG) {
+                    "Respuesta no compatible (${error.javaClass.simpleName}). Revisa la respuesta del backend."
+                } else {
+                    "No se pudo completar la operación. Inténtalo nuevamente."
+                }
+                _estado.value = _estado.value.copy(error = mensaje, mensajeCuenta = null, perfilGuardado = false)
             } finally {
                 _estado.value = _estado.value.copy(ocupado = false)
             }

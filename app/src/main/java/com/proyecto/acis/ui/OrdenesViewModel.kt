@@ -83,12 +83,16 @@ class OrdenesViewModel(
             viewModelScope.launch {
                 sesion.token.collect { token ->
                     if (!token.isNullOrBlank()) {
+                    _uiState.value = _uiState.value.copy(ordenesRemotasCargadas = false)
                         try {
                             repository.cargar()
                             sincronizadorOffline?.sincronizarAntesDeRefrescar()
                             remoto.cargar(token)
                             val lista = ordenesRemotas?.listar(token)?.map { it.aDominio() }
-                            if (lista != null) repository.reemplazarDesdeServidor(lista)
+                        if (lista != null) {
+                            repository.reemplazarDesdeServidor(lista)
+                            _uiState.value = _uiState.value.copy(ordenesRemotasCargadas = true)
+                        }
                         } catch (cancelada: CancellationException) {
                             throw cancelada
                         } catch (_: Exception) {

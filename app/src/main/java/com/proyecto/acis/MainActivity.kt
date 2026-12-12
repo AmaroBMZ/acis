@@ -26,12 +26,14 @@ class MainActivity : ComponentActivity() {
         val ordenesViewModel = proveedor[OrdenesViewModel::class.java]
         val sesionViewModel = proveedor[SesionViewModel::class.java]
         val usuariosViewModel = proveedor[com.proyecto.acis.ui.UsuariosViewModel::class.java]
+        val climaViewModel = proveedor[com.proyecto.acis.ui.ClimaViewModel::class.java]
         // Define la interfaz declarativa: tema compartido, contenedor y pantalla principal.
         setContent {
             AcisTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     AcisApp(viewModel = ordenesViewModel, sesionViewModel = sesionViewModel,
                         usuariosViewModel = usuariosViewModel,
+                        climaViewModel = climaViewModel,
                         modifier = Modifier.padding(innerPadding))
                 }
             }

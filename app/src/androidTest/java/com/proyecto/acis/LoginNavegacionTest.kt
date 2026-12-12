@@ -35,6 +35,10 @@ class LoginNavegacionTest {
         var cantidad = 0
         compose.runOnIdle {
             vm = androidx.lifecycle.ViewModelProvider(compose.activity)[com.proyecto.acis.ui.OrdenesViewModel::class.java]
+        }
+        // El botón Salir aparece al autenticar; la lista del backend puede terminar de cargar después.
+        compose.waitUntil(20_000) { vm.uiState.value.ordenesRemotasCargadas }
+        compose.runOnIdle {
             cantidad = vm.ordenes.value.size
             orden = com.proyecto.acis.data.OrdenTrabajo("OT-BORRADOR-TEST", "Local", "Equipo", "Trabajo", "26/11/2026 10:00")
             vm.cambiarLocal("Borrador que debe desaparecer")
@@ -51,7 +55,7 @@ class LoginNavegacionTest {
         }
         compose.onNodeWithText("Salir").performClick()
         compose.onNodeWithText("Cerrar sesión").performClick()
-        compose.onNodeWithText("Ingresa a tu cuenta").assertExists()
+        compose.onNodeWithText("Inicia sesión").assertExists()
         compose.runOnIdle {
             org.junit.Assert.assertNull(vm.usuario)
             org.junit.Assert.assertEquals("", vm.datosCrear.local)
@@ -59,7 +63,7 @@ class LoginNavegacionTest {
             org.junit.Assert.assertEquals(cantidad, vm.ordenes.value.size)
         }
         entrar("cliente2@acis.cl")
-        compose.waitUntil(20_000) { compose.onAllNodesWithText("Perfil activo: Cliente").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("ACIS · Cliente").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("+").assertDoesNotExist()
     }
 
@@ -111,7 +115,7 @@ class LoginNavegacionTest {
         compose.onNodeWithText("+").assertDoesNotExist()
         compose.onNodeWithText("Salir").assertIsDisplayed().performClick()
         compose.onNodeWithText("Cerrar sesión").performClick()
-        compose.onNodeWithText("Ingresa a tu cuenta").assertExists()
+        compose.onNodeWithText("Inicia sesión").assertExists()
     }
 
     // Comprueba el rechazo inicial y un segundo intento correcto sin reiniciar la pantalla.
@@ -124,7 +128,7 @@ class LoginNavegacionTest {
         compose.onNodeWithText("Salir").assertDoesNotExist()
         entrar("planificador@acis.cl")
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Salir").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Perfil activo: Planificador").assertExists()
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("ACIS · Planificador").fetchSemanticsNodes().isNotEmpty())
     }
 
     // Cambia de cuenta y verifica que solo el planificador dispone del botón de creación.
@@ -133,23 +137,23 @@ class LoginNavegacionTest {
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Salir").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("+").assertExists()
         compose.onNodeWithText("Buscar OT, local o equipo").performScrollTo().performTextInput("sin coincidencias xyz")
-        compose.onNodeWithText("0 órdenes encontradas").assertExists()
+        compose.onNodeWithText("0 órdenes · Ordenadas por actividad").assertExists()
         compose.onNodeWithText("Salir").performClick()
         compose.onNodeWithText("Cerrar sesión").performClick()
-        compose.onNodeWithText("Ingresa a tu cuenta").assertExists()
+        compose.onNodeWithText("Inicia sesión").assertExists()
         compose.onNodeWithText("+").assertDoesNotExist()
         entrar("cliente2@acis.cl")
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Salir").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Perfil activo: Cliente").assertExists()
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("ACIS · Cliente").fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithText("+").assertDoesNotExist()
         compose.onNodeWithText("Salir").performClick()
         compose.onNodeWithText("Cerrar sesión").performClick()
         entrar("tecnico@acis.cl")
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Salir").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Perfil activo: Técnico").assertExists()
+        org.junit.Assert.assertTrue(compose.onAllNodesWithText("ACIS · Técnico").fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithText("+").assertDoesNotExist()
         compose.onNodeWithText("Salir").performClick()
         compose.onNodeWithText("Cerrar sesión").performClick()
-        compose.onNodeWithText("Ingresa a tu cuenta").assertExists()
+        compose.onNodeWithText("Inicia sesión").assertExists()
     }
 }

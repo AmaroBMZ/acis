@@ -9,6 +9,7 @@ import com.proyecto.acis.domain.ErroresCrearOt
 data class OrdenesUiState(
     val ordenes: List<OrdenTrabajo> = emptyList(),
     val usuarios: List<Usuario> = emptyList(),
+    val ordenesRemotasCargadas: Boolean = false,
     val ocupado: Boolean = false,
     val errorGeneral: String? = null,
     val datosCrear: DatosCrearOt = DatosCrearOt(),

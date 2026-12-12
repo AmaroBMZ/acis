@@ -45,9 +45,43 @@ data class ActualizarUsuarioRequest(
     val activo: Boolean,
 )
 
+data class RecuperarClaveRequest(val identificador: String)
+data class RestablecerClaveRequest(val token: String, val nuevaClave: String)
+data class ModificarPerfilRequest(
+    val nombre: String,
+    val email: String,
+    val claveActual: String? = null,
+    val nuevaClave: String? = null,
+)
+data class PerfilApiDto(
+    val id: Long,
+    val rut: String,
+    val nombre: String,
+    val email: String,
+    val rol: String,
+    val activo: Boolean,
+    val token: String,
+)
+data class MensajeApiDto(val status: Int, val mensaje: String)
+
 interface AuthApi {
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): LoginResponse
+
+    @POST("api/auth/recuperar-clave")
+    suspend fun solicitarRecuperacion(@Body request: RecuperarClaveRequest): MensajeApiDto
+
+    @POST("api/auth/restablecer-clave")
+    suspend fun restablecerClave(@Body request: RestablecerClaveRequest): MensajeApiDto
+
+    @GET("api/usuarios/perfil")
+    suspend fun perfil(@Header("Authorization") authorization: String): PerfilApiDto
+
+    @PUT("api/usuarios/perfil")
+    suspend fun actualizarPerfil(
+        @Header("Authorization") authorization: String,
+        @Body request: ModificarPerfilRequest,
+    ): PerfilApiDto
 
     @POST("api/auth/register")
     suspend fun registrar(

@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -54,8 +55,10 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.launch
 import com.proyecto.acis.ui.OrdenesViewModel
+import com.proyecto.acis.ui.ClimaViewModel
 import com.proyecto.acis.ui.state.FormularioDetalle
 import com.proyecto.acis.ui.components.*
+import com.proyecto.acis.domain.ClimaActual
 import com.proyecto.acis.domain.MedidorSla
 
 /**
@@ -68,6 +71,7 @@ internal fun DetalleOrden(
     orden: OrdenTrabajo,
     perfil: Perfil,
     viewModel: OrdenesViewModel,
+    climaViewModel: ClimaViewModel,
     onVolver: () -> Unit,
     onEditar: () -> Unit = {},
 ) {
@@ -121,6 +125,9 @@ internal fun DetalleOrden(
     val errorObservacion = viewModel.errorObservacion(orden.id, formulario.observacion)
     val errorRespuesta = viewModel.errorRespuesta(orden.id, formulario.respuesta)
     val mensaje = uiState.mensajeDetalle?.takeIf { it.first == orden.id }?.second.orEmpty()
+    val coordenadas = remember(orden.ubicacionCheckIn) {
+        orden.ubicacionCheckIn.split(",").mapNotNull { it.trim().toDoubleOrNull() }.takeIf { it.size == 2 }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -133,6 +140,15 @@ internal fun DetalleOrden(
                 AnimatedContent(targetState = orden.estado, label = "estado del detalle") { estado ->
                     EstadoBadge(estado)
                 }
+            }
+        }
+        if (coordenadas != null) {
+            item {
+                ClimaActualCard(
+                    viewModel = climaViewModel,
+                    latitud = coordenadas[0],
+                    longitud = coordenadas[1],
+                )
             }
         }
         item {
@@ -332,4 +348,43 @@ internal fun DetalleOrden(
         }
         if (mensaje.isNotBlank()) item { Text(mensaje, color = MaterialTheme.colorScheme.primary) }
     }
+}
+
+@Composable
+private fun ClimaActualCard(viewModel: ClimaViewModel, latitud: Double, longitud: Double) {
+    val state by viewModel.estado.collectAsState()
+    LaunchedEffect(latitud, longitud) { viewModel.cargar(latitud, longitud) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Clima en el lugar del check-in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            when {
+                state.cargando -> Text("Consultando condiciones actuales…")
+                state.clima != null -> {
+                    val clima = state.clima
+                    Text("${clima!!.temperaturaCelsius} °C · ${clima.humedadRelativa}% de humedad")
+                    Text("${descripcionWmo(clima.codigoWmo)} · código WMO ${clima.codigoWmo}")
+                    Text("Vigente: ${clima.hora}", style = MaterialTheme.typography.bodySmall)
+                }
+                state.error != null -> {
+                    Text(state.error!!, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = { viewModel.cargar(latitud, longitud) }) { Text("Reintentar") }
+                }
+            }
+            Text("Datos de Open-Meteo · api.open-meteo.com", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun descripcionWmo(codigo: Int): String = when (codigo) {
+    0 -> "Despejado"
+    1, 2 -> "Parcialmente nublado"
+    3 -> "Nublado"
+    45, 48 -> "Neblina"
+    in 51..57 -> "Llovizna"
+    in 61..67 -> "Lluvia"
+    in 71..77 -> "Nieve"
+    in 80..82 -> "Chubascos"
+    85, 86 -> "Chubascos de nieve"
+    in 95..99 -> "Tormenta"
+    else -> "Condición variable"
 }

@@ -8,4 +8,6 @@ data class LoginUiState(
     val ocupado: Boolean = false,
     val error: String? = null,
     val usuario: Usuario? = null,
+    val mensajeCuenta: String? = null,
+    val perfilGuardado: Boolean = false,
 )

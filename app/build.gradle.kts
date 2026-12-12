@@ -1,7 +1,17 @@
+import java.util.Properties
+import org.gradle.testing.jacoco.tasks.JacocoReport
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val signingProperties = Properties().apply {
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.exists()) propsFile.inputStream().use { load(it) }
+}
+val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !signingProperties.getProperty(it).isNullOrBlank() }
 
 val debugApiBaseUrl = providers.gradleProperty("ACIS_DEBUG_API_BASE_URL")
     .orElse("http://10.0.2.2:8080/")
@@ -25,14 +35,28 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("releaseLocal") {
+            if (hasReleaseSigning) {
+                storeFile = rootProject.file(signingProperties.getProperty("storeFile"))
+                storePassword = signingProperties.getProperty("storePassword")
+                keyAlias = signingProperties.getProperty("keyAlias")
+                keyPassword = signingProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".pruebas"
             versionNameSuffix = "-pruebas"
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+            enableUnitTestCoverage = true
+            enableAndroidTestCoverage = true
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("releaseLocal")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -73,4 +97,27 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// Report unificado: JaCoCo conserva en reportes distintos los .exec JVM y .ec del dispositivo.
+tasks.register<JacocoReport>("jacocoCombinedCoverageReport") {
+    group = "verification"
+    description = "Genera un reporte JaCoCo unificado con pruebas JVM e instrumentadas ya ejecutadas."
+    dependsOn("compileDebugKotlin", "compileDebugJavaWithJavac", "testDebugUnitTest")
+    val build = layout.buildDirectory
+    executionData.from(
+        fileTree(build.dir("outputs/unit_test_code_coverage/debugUnitTest")) { include("*.exec") },
+        fileTree(build.dir("outputs/code_coverage/debugAndroidTest/connected")) { include("**/*.ec") },
+    )
+    classDirectories.from(
+        fileTree(build.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")),
+        fileTree(build.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")),
+    )
+    sourceDirectories.from(files("src/main/java"))
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(false)
+    }
+    doLast { println("JaCoCo combinado: ${build.get().dir("reports/jacoco/jacocoCombinedCoverageReport/html/index.html").asFile}") }
 }

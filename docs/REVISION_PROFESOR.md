@@ -1,5 +1,7 @@
 # Comparación del material y decisiones
 
+> Las secciones de login local y SQLite de este documento describen etapas históricas anteriores a la integración con microservicios. El estado vigente está resumido al final.
+
 ## Material inspeccionado
 
 - `Unitkot-master.zip`: `PersonViewModel` mantiene personas en memoria (`mutableStateOf(listOf<Persona>())`). No implementa persistencia. Sus tests usan JUnit 4 y la organización Given/When/Then; varios métodos contienen solamente TODO y `RegisterTest` está vacío. ACIS incorpora aserciones ejecutables de comportamiento, sin copiar esos tests vacíos.
@@ -25,3 +27,7 @@ La sesión se conserva durante recreaciones de la actividad mediante ViewModel, 
 ## Protección del original
 
 El trabajo se realiza en `mejoras/login-persistencia-pruebas`. La variante debug usa `applicationIdSuffix = ".pruebas"`: se instala junto a la app original y emplea su propio almacenamiento. Por ello los datos originales no aparecerán automáticamente en la app de pruebas. La migración v4 → v5 se comprueba sobre una base temporal independiente.
+
+## Estado vigente de la integración
+
+La aplicación usa MVVM (View → ViewModel → contratos/repositorios) para login, sesión, órdenes y administración. El login, cuentas y operaciones de OT se envían al backend mediante Retrofit/gateway. PostgreSQL es la persistencia autoritativa del backend; SQLite local conserva una caché de órdenes y datos de la app, no sustituye al servidor. Recuperación de contraseña usa token y SMTP; el backend integra Mailpit en desarrollo. El detalle técnico consulta Open-Meteo cuando hay coordenadas. La cobertura reciente del paquete domain es 93.35 % de instrucciones; el total del bytecode es 46.99 %, por lo que se informa cada alcance por separado. Consulte VALIDACION.md para resultados y fallos actuales.

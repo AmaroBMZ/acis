@@ -48,7 +48,7 @@ import com.proyecto.acis.ui.components.OrdenNoDisponible
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuariosViewModel: com.proyecto.acis.ui.UsuariosViewModel, modifier: Modifier = Modifier) {
+fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuariosViewModel: com.proyecto.acis.ui.UsuariosViewModel, climaViewModel: com.proyecto.acis.ui.ClimaViewModel, modifier: Modifier = Modifier) {
     val usuario by sesionViewModel.usuario.collectAsState()
     var confirmarSalida by androidx.compose.runtime.saveable.rememberSaveable(usuario?.correo) { androidx.compose.runtime.mutableStateOf(false) }
     // Coordina la salida sin acoplar los ViewModels entre sí. No abandona una escritura en curso.
@@ -59,10 +59,10 @@ fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuar
         LoginScreen(sesionViewModel, modifier)
     } else if (usuario?.perfil == Perfil.ADMINISTRADOR) {
         // El administrador tiene su propio inicio y no entra al navegador operativo de órdenes.
-        key(usuario?.correo) { com.proyecto.acis.ui.screens.usuarios.UsuariosScreen(usuariosViewModel, salir, modifier) }
+        key(usuario?.correo) { com.proyecto.acis.ui.screens.usuarios.UsuariosScreen(usuariosViewModel, sesionViewModel, salir, modifier) }
     } else {
         // Cambiar de cuenta descarta el navegador y los estados de la sesión anterior.
-        key(usuario?.correo) { AplicacionAutenticada(viewModel, salir, modifier) }
+        key(usuario?.correo) { AplicacionAutenticada(viewModel, sesionViewModel, climaViewModel, salir, modifier) }
     }
     // Cancelar o tocar fuera conserva la sesión y sus borradores; solo confirmar los descarta.
     if (usuario != null && confirmarSalida) {
@@ -88,7 +88,7 @@ fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 // Organiza barra superior, navegación y acciones de la sesión activa.
-private fun AplicacionAutenticada(viewModel: OrdenesViewModel, onSalir: () -> Unit, modifier: Modifier) {
+private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, climaViewModel: com.proyecto.acis.ui.ClimaViewModel, onSalir: () -> Unit, modifier: Modifier) {
     val navController = rememberNavController()
     // collectAsState convierte el StateFlow en estado Compose: una nueva lista actualiza la UI.
     val ordenes by viewModel.ordenes.collectAsState()
@@ -195,7 +195,7 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, onSalir: () -> Un
                             perfil == Perfil.TECNICO -> ordenesVisibles.filter { it.estado != com.proyecto.acis.data.EstadoOt.CERRADA }
                             else -> ordenesVisibles
                         }
-                        if (seccion == 2) PerfilLocal(viewModel.usuario?.nombre.orEmpty(), viewModel.usuario?.correo.orEmpty(), perfil)
+                        if (seccion == 2) PerfilLocal(viewModel.usuario?.nombre.orEmpty(), viewModel.usuario?.correo.orEmpty(), perfil, sesionViewModel)
                         else ListaOrdenesAdaptada(
                             todasOrdenes = ordenesSeccion,
                             perfil = perfil,
@@ -244,6 +244,7 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, onSalir: () -> Un
                             orden = orden,
                             perfil = perfil,
                             viewModel = viewModel,
+                            climaViewModel = climaViewModel,
                             onVolver = { navController.popBackStack() },
                             onEditar = { navController.navigate(RutasAcis.editar(orden.id)) },
                         )
@@ -256,11 +257,14 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, onSalir: () -> Un
 
 // El perfil muestra la identidad y el tipo de acceso actual, sin ofrecer edición aún.
 @Composable
-private fun PerfilLocal(nombre: String, correo: String, perfil: Perfil) {
+private fun PerfilLocal(nombre: String, correo: String, perfil: Perfil, sesionViewModel: SesionViewModel) {
+    var editar by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
         Text("Mi perfil", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(nombre, style = MaterialTheme.typography.titleLarge)
         Text(correo, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.material3.AssistChip(onClick = {}, label = { Text(perfil.etiqueta) }, leadingIcon = { Text("●") })
+        TextButton(onClick = { editar = true }) { Text("Editar perfil") }
     }
+    if (editar) com.proyecto.acis.ui.PerfilDialog(sesionViewModel) { editar = false }
 }

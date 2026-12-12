@@ -24,6 +24,8 @@ fun LoginScreen(viewModel: SesionViewModel, modifier: Modifier = Modifier) {
     LoginContent(
         estado = estado,
         onIniciarSesion = { correo, clave -> viewModel.iniciarSesion(correo, clave) },
+        onSolicitarRecuperacion = viewModel::solicitarRecuperacion,
+        onRestablecerClave = viewModel::restablecerClave,
         onReintentar = { viewModel.cargar() },
         modifier = modifier,
     )
@@ -34,11 +36,14 @@ fun LoginScreen(viewModel: SesionViewModel, modifier: Modifier = Modifier) {
 fun LoginContent(
     estado: LoginUiState,
     onIniciarSesion: (String, String) -> Unit,
+    onSolicitarRecuperacion: (String) -> Unit = {},
+    onRestablecerClave: (String, String) -> Unit = { _, _ -> },
     onReintentar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var correo by rememberSaveable { mutableStateOf("") }
     var clave by remember { mutableStateOf("") }
+    var mostrarRecuperacion by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier
@@ -111,6 +116,10 @@ fun LoginContent(
             Text("Ingresar")
         }
 
+        TextButton(onClick = {
+            mostrarRecuperacion = true
+        }, enabled = !estado.ocupado) { Text("¿Olvidaste tu contraseña?") }
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -133,4 +142,49 @@ fun LoginContent(
             textAlign = TextAlign.Center,
         )
     }
+
+    if (mostrarRecuperacion) {
+        RecuperacionDialog(
+            ocupado = estado.ocupado,
+            error = estado.error,
+            mensaje = estado.mensajeCuenta,
+            onSolicitar = onSolicitarRecuperacion,
+            onRestablecer = onRestablecerClave,
+            onCerrar = {
+                mostrarRecuperacion = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun RecuperacionDialog(
+    ocupado: Boolean,
+    error: String?,
+    mensaje: String?,
+    onSolicitar: (String) -> Unit,
+    onRestablecer: (String, String) -> Unit,
+    onCerrar: () -> Unit,
+) {
+    var identificador by rememberSaveable { mutableStateOf("") }
+    var token by rememberSaveable { mutableStateOf("") }
+    var nuevaClave by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!ocupado) onCerrar() },
+        title = { Text("Recuperar contraseña") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(identificador, { identificador = it }, label = { Text("Correo o RUT") }, singleLine = true, enabled = !ocupado)
+                Button(onClick = { onSolicitar(identificador) }, enabled = !ocupado && identificador.isNotBlank()) { Text("Enviar instrucciones") }
+                OutlinedTextField(token, { token = it }, label = { Text("Token recibido por correo") }, singleLine = true, enabled = !ocupado)
+                OutlinedTextField(nuevaClave, { nuevaClave = it }, label = { Text("Nueva contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), enabled = !ocupado)
+                mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onRestablecer(token, nuevaClave) }, enabled = !ocupado && token.isNotBlank() && nuevaClave.length >= 6) { Text("Restablecer") }
+        },
+        dismissButton = { TextButton(onClick = onCerrar, enabled = !ocupado) { Text("Cerrar") } },
+    )
 }

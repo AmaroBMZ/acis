@@ -1,4 +1,36 @@
+## Verificación actualizada (12 de diciembre de 2026)
+
+- Android: `testDebugUnitTest` y `createDebugCoverageReport` finalizaron correctamente. La cobertura combinada JVM + Android es **46.99 % de instrucciones globales** y **93.35 % para `domain`**. El reporte se generó en emulador; no se ejecutaron recorridos manuales en el teléfono.
+- Backend: Maven aprobó **9 pruebas**: `auth-users` 3/3, `ot-gestion` 3/3, `terain-photo` 2/2 y `gateway` 1/1.
+- Compose quedó activo con PostgreSQL saludable, gateway, los tres servicios y Mailpit. No se reinició PostgreSQL ni se borraron datos al reconstruir `auth-users` y `terain-photo`.
+- Comprobación HTTP vía gateway: login demo `200`, listado de usuarios `200` (7 registros) y órdenes `200` (8 registros).
+- Recuperación: el endpoint respondió con mensaje genérico y Mailpit capturó el correo de `admin@acis.cl`. Se verificó el envío SMTP, pero no se consumió el token ni se cambió la clave real.
+- Se corrigió el **403 engañoso** de `terain-photo`: el JWT pasaba la autenticación, pero los despachos internos de Spring a `/error` quedaban bloqueados y ocultaban el estado real. La configuración permite solo `DispatcherType.ERROR`; las solicitudes normales siguen autenticadas. Una consulta autenticada a una evidencia inexistente devuelve ahora **404** tanto directamente como vía gateway.
+- Pendiente de perfil: la suite del backend cubre la renovación del JWT al cambiar correo, pero falta completar el recorrido vivo de edición desde la app.
+- Falta probar un check-in, informe y foto válidos con una sesión TECNICO; el teléfono, cámara, GPS y otros recorridos de usuario quedan para la prueba manual del usuario.
+
+El porcentaje global de instrucciones no alcanza 80 %. El `93.35 %` de `domain` corresponde a la lógica de negocio de la app, pero debe compararse con el alcance exacto que la pauta considera «lógica» antes de declarar cumplido el criterio.
 # Validación de la rama
+
+## Ejecución de cambios de cuenta, Open-Meteo y entrega (11 de diciembre de 2026)
+
+- Android: `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` y `assembleRelease` correctos. La suite instrumentada completa aprobó **15/15 casos** en Medium Phone API 37, incluido login contra el gateway y recorridos de los cuatro perfiles.
+- La tarea `createDebugCoverageReport` aprobó las pruebas instrumentadas en el emulador. `jacocoCombinedCoverageReport` combina los datos JVM e instrumentados: **47.01 % de instrucciones totales**; `domain` llega a **93.4 %**. La meta de 80 % global todavía está pendiente.
+- La instalación automática de instrumentación en el Xiaomi 2201116SG fue rechazada por Android con `INSTALL_GRANT_RUNTIME_PERMISSIONS`; el reporte se completó solo en el emulador. No se cambió la configuración de instalación del teléfono.
+- `auth-users`: Maven terminó con **3 pruebas aprobadas**, incluyendo recuperación end-to-end sobre MockMvc, envío SMTP simulado, token de un solo uso, login con la clave nueva y renovación del JWT al cambiar el correo.
+- `docker compose config --quiet`: correcto. No se reiniciaron los servicios activos ni se validó SMTP real contra Mailpit; ese paso requiere reconstruir/iniciar `auth-users` y Mailpit.
+- APK release creada en `app/build/outputs/apk/release/app-release.apk`; `apksigner verify --verbose --print-certs` confirmó firma v2 válida con un certificado RSA de 2048 bits. La clave y sus contraseñas están locales y excluidas de Git.
+- Open-Meteo queda integrado en el detalle técnico para las coordenadas del check-in. Se consultan temperatura, humedad relativa y código WMO; si la API no responde, la vista ofrece reintento.
+- Se probaron login y navegación vía el gateway desde el emulador. Todavía falta validar la nueva recuperación SMTP y edición de perfil con los servicios reconstruidos, y revisar cámara/GPS desde el Xiaomi.
+
+Comandos del backend para activar el nuevo correo local una vez Docker Desktop esté disponible:
+
+```powershell
+cd C:\Users\amaro\Desktop\todo\lau\ms-acis
+docker compose up -d --build mailpit auth-users
+```
+
+Mailpit deja los mensajes capturados en `http://localhost:8025`. La pantalla de recuperación de la app está preparada para introducir el token que llega en ese correo.
 
 ## Separación inicial de sesión (26 de noviembre de 2026)
 

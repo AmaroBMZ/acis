@@ -13,17 +13,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.proyecto.acis.data.Perfil
 import com.proyecto.acis.ui.UsuariosViewModel
+import com.proyecto.acis.ui.SesionViewModel
 import com.proyecto.acis.ui.state.UsuariosUiState
 
 /** Administración de cuentas del servidor (Stateful Screen Wrapper). */
 @Composable
-fun UsuariosScreen(viewModel: UsuariosViewModel, onSalir: () -> Unit, modifier: Modifier = Modifier) {
+fun UsuariosScreen(viewModel: UsuariosViewModel, sesionViewModel: SesionViewModel, onSalir: () -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(viewModel) { viewModel.refrescar() }
     val state by viewModel.uiState.collectAsState()
 
     UsuariosContent(
         state = state,
         onSalir = onSalir,
+        sesionViewModel = sesionViewModel,
         onLimpiarErrores = { viewModel.limpiarErrores() },
         onActualizarAcceso = { correo, perfil, activo, callback ->
             viewModel.actualizarAcceso(correo, perfil, activo, callback)
@@ -39,6 +41,7 @@ fun UsuariosScreen(viewModel: UsuariosViewModel, onSalir: () -> Unit, modifier: 
 fun UsuariosContent(
     state: UsuariosUiState,
     onSalir: () -> Unit,
+    sesionViewModel: SesionViewModel,
     onLimpiarErrores: () -> Unit,
     onActualizarAcceso: (String, Perfil, Boolean, (Boolean) -> Unit) -> Unit,
     viewModel: UsuariosViewModel,
@@ -49,6 +52,7 @@ fun UsuariosContent(
     var rol by rememberSaveable { mutableStateOf(Perfil.CLIENTE.name) }
     var activo by rememberSaveable { mutableStateOf(true) }
     var error by rememberSaveable { mutableStateOf(false) }
+    var editarPerfil by rememberSaveable { mutableStateOf(false) }
 
     val destino = state.usuarios.firstOrNull { it.correo == seleccionado }
     BackHandler(enabled = state.ocupado) { }
@@ -59,6 +63,7 @@ fun UsuariosContent(
             TopAppBar(
                 title = { Text("Administrar cuentas") },
                 actions = {
+                    TextButton(onClick = { editarPerfil = true }, enabled = !state.ocupado) { Text("Mi perfil") }
                     TextButton(onClick = onSalir, enabled = !state.ocupado) { Text("Salir") }
                 },
             )
@@ -152,4 +157,5 @@ fun UsuariosContent(
     }
 
     if (registrar) RegistroUsuarioDialog(viewModel, onCerrar = { registrar = false })
+    if (editarPerfil) com.proyecto.acis.ui.PerfilDialog(sesionViewModel) { editarPerfil = false }
 }

@@ -4,12 +4,14 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.proyecto.acis.data.AutenticacionRemotaRepository
+import com.proyecto.acis.data.ClimaRemotoRepository
 import com.proyecto.acis.data.OrdenesRepository
 import com.proyecto.acis.data.OrdenesRemotoRepository
 import com.proyecto.acis.data.OfflineSyncCoordinator
 import com.proyecto.acis.data.UsuariosRemotoRepository
 import com.proyecto.acis.session.SesionActual
 import com.proyecto.acis.ui.OrdenesViewModel
+import com.proyecto.acis.ui.ClimaViewModel
 import com.proyecto.acis.ui.SesionViewModel
 
 /** Punto de composición: construye dependencias una vez para el proceso, sin bibliotecas de DI. */
@@ -32,6 +34,7 @@ class AcisApplication : Application() {
                 SesionViewModel::class.java -> SesionViewModel(AutenticacionRemotaRepository(), sesion)
                 OrdenesViewModel::class.java -> OrdenesViewModel(repository, sesion, usuariosRepository, ordenesRemotoRepository, sincronizador)
                 com.proyecto.acis.ui.UsuariosViewModel::class.java -> com.proyecto.acis.ui.UsuariosViewModel(usuariosRepository, sesion)
+                ClimaViewModel::class.java -> ClimaViewModel(ClimaRemotoRepository())
                 else -> throw IllegalArgumentException("ViewModel desconocido: ${modelClass.name}")
             }
             return modelClass.cast(instancia)!!
