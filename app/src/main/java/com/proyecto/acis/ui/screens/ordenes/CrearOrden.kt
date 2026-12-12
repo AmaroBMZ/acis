@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,9 +50,10 @@ internal fun CrearOrden(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val uiState by viewModel.uiState.collectAsState()
     // Fecha inicial de los selectores; remember evita recrearla en cada recomposición.
     val ahora = remember { Calendar.getInstance() }
-    val datos = viewModel.datosCrear
+    val datos = uiState.datosCrear
     val errores = viewModel.erroresCrear
     // Estado propio de los diálogos de fecha y hora; el formulario definitivo vive en el ViewModel.
     var dia by rememberSaveable { mutableStateOf(ahora.get(Calendar.DAY_OF_MONTH)) }

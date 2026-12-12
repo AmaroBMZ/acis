@@ -52,11 +52,12 @@ internal fun OrdenNoDisponible(onVolver: () -> Unit) {
 @Composable
 // Presenta un menú desplegable solo con clientes activos.
 internal fun SelectorCliente(viewModel: OrdenesViewModel) {
-    val usuarios by viewModel.usuarios.collectAsState()
+    val state by viewModel.uiState.collectAsState()
+    val usuarios = state.usuarios
     val clientes = usuarios.filter { it.activo && it.perfil == Perfil.CLIENTE }
     SelectorUsuario(
         titulo = "Cliente de la orden",
-        seleccionado = clientes.firstOrNull { it.correo == viewModel.datosCrear.clienteCorreo }?.let { "${it.nombre} · ${it.correo}" },
+        seleccionado = clientes.firstOrNull { it.correo == state.datosCrear.clienteCorreo }?.let { "${it.nombre} · ${it.correo}" },
         opciones = clientes.map { it.correo to "${it.nombre} · ${it.correo}" },
         error = viewModel.erroresCrear.clienteCorreo,
         alSeleccionar = viewModel::cambiarCliente,
@@ -66,11 +67,12 @@ internal fun SelectorCliente(viewModel: OrdenesViewModel) {
 @Composable
 // Mantiene el menú de técnicos separado del selector de clientes en la creación de una OT.
 internal fun SelectorTecnico(viewModel: OrdenesViewModel) {
-    val usuarios by viewModel.usuarios.collectAsState()
+    val state by viewModel.uiState.collectAsState()
+    val usuarios = state.usuarios
     val tecnicos = usuarios.filter { it.activo && it.perfil == Perfil.TECNICO }
     SelectorUsuario(
         titulo = "Técnico asignado",
-        seleccionado = tecnicos.firstOrNull { it.correo == viewModel.datosCrear.tecnicoCorreo }?.let { "${it.nombre} · ${it.correo}" },
+        seleccionado = tecnicos.firstOrNull { it.correo == state.datosCrear.tecnicoCorreo }?.let { "${it.nombre} · ${it.correo}" },
         opciones = tecnicos.map { it.correo to "${it.nombre} · ${it.correo}" },
         error = viewModel.erroresCrear.tecnicoCorreo,
         alSeleccionar = viewModel::cambiarTecnico,

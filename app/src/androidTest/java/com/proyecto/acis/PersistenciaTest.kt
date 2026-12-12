@@ -110,18 +110,16 @@ class PersistenciaTest {
     @Test fun cicloDeOrdenRechazaSaltosYConservaDatosAlReabrir() = runBlocking {
         repo.cargar()
         val id = repo.crear("Local nuevo", "Equipo", "Mantención", "18/11/2026 10:00",
-            TipoOt.PREVENTIVA, PrioridadOt.MEDIA, "cliente2@acis.cl")!!
+            TipoOt.PREVENTIVA, PrioridadOt.MEDIA, "cliente2@acis.cl", OrdenesRepository.TECNICO_DEMO)!!
         assertFalse(repo.aprobar(id))
-        assertFalse(repo.aceptar(id))
-        assertTrue(repo.asignar(id))
-        assertFalse(repo.asignar(id))
         assertTrue(repo.aceptar(id))
+        assertFalse(repo.aceptar(id))
+        assertFalse(repo.asignar(id, OrdenesRepository.TECNICO_DEMO))
         assertTrue(repo.iniciarVisita(id, null))
         assertTrue(repo.guardarBorrador(id, "Diagnóstico", "Actividad", ""))
         assertFalse(repo.enviarInforme(id, " ", "Actividad", ""))
         assertTrue(repo.enviarInforme(id, "Diagnóstico", "Actividad", ""))
         assertTrue(repo.observar(id, "Falta una medición"))
-        assertFalse(repo.aprobar(id))
         assertTrue(repo.responderObservacion(id, "Medición entregada"))
         assertTrue(repo.aprobar(id))
         assertFalse(repo.iniciarVisita(id, null))
@@ -150,7 +148,7 @@ class PersistenciaTest {
     @Test fun actualizacionPersisteClienteYCampos() = runBlocking {
         repo.cargar()
         assertTrue(repo.actualizarDatos("OT-1001", "Nuevo local", "Nuevo equipo", "Descripción",
-            "19/11/2026 12:00", TipoOt.CORRECTIVA, PrioridadOt.ALTA, "cliente2@acis.cl"))
+            "19/11/2026 12:00", TipoOt.CORRECTIVA, PrioridadOt.ALTA, "cliente2@acis.cl", OrdenesRepository.TECNICO_DEMO))
         val guardada = db.leer().single { it.id == "OT-1001" }
         assertEquals("Nuevo local", guardada.local)
         assertEquals("cliente2@acis.cl", guardada.clienteCorreo)

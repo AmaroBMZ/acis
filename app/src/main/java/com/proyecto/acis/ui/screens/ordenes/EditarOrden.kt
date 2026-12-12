@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,7 @@ internal fun EditarOrden(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val uiState by viewModel.uiState.collectAsState()
     val ahora = remember { Calendar.getInstance() }
 
     // Al entrar en composición o cambiar el ID copia la OT al formulario compartido del ViewModel.
@@ -61,7 +63,7 @@ internal fun EditarOrden(
         viewModel.cargarParaEditar(orden)
     }
 
-    val datos = viewModel.datosCrear
+    val datos = uiState.datosCrear
     val errores = viewModel.erroresCrear
     // Los diálogos parten de la fecha actual; el texto visible procede de la OT cargada.
     // Estos valores cambian al elegir en el diálogo, sin persistir hasta pulsar Actualizar OT.

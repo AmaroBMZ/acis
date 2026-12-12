@@ -28,6 +28,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.launch
 import com.proyecto.acis.ui.OrdenesViewModel
+import com.proyecto.acis.ui.state.FormularioDetalle
 import com.proyecto.acis.ui.components.*
 
 /**
@@ -68,6 +71,8 @@ internal fun DetalleOrden(
     onEditar: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsState()
+    LaunchedEffect(orden.id) { viewModel.formularioDetalle(orden) }
     // Esta corutina pertenece a la pantalla: salir de composición cancela su búsqueda pendiente.
     val scopeUbicacion = rememberCoroutineScope()
     var buscandoUbicacion by rememberSaveable(orden.id) { mutableStateOf(false) }
@@ -110,11 +115,11 @@ internal fun DetalleOrden(
         }
     }
     // Recupera el borrador de esta OT y calcula los errores que corresponde mostrar.
-    val formulario = viewModel.formularioDetalle(orden)
+    val formulario = uiState.formulariosDetalle[orden.id] ?: FormularioDetalle()
     val erroresInforme = viewModel.erroresInforme(orden.id, formulario.diagnostico, formulario.actividad)
     val errorObservacion = viewModel.errorObservacion(orden.id, formulario.observacion)
     val errorRespuesta = viewModel.errorRespuesta(orden.id, formulario.respuesta)
-    val mensaje = viewModel.mensaje(orden.id)
+    val mensaje = uiState.mensajeDetalle?.takeIf { it.first == orden.id }?.second.orEmpty()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),

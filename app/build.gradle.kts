@@ -1,8 +1,14 @@
-// Activa la aplicación Android y el compilador de Compose mediante el catálogo de versiones.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val debugApiBaseUrl = providers.gradleProperty("ACIS_DEBUG_API_BASE_URL")
+    .orElse("http://10.0.2.2:8080/")
+    .get()
+val releaseApiBaseUrl = providers.gradleProperty("ACIS_RELEASE_API_BASE_URL")
+    .orElse("https://v26977nq-8080.brs.devtunnels.ms/")
+    .get()
 
 android {
     namespace = "com.proyecto.acis"
@@ -10,42 +16,41 @@ android {
         version = release(37)
     }
 
-    // Identidad, versiones Android admitidas y runner de pruebas en dispositivo.
     defaultConfig {
         applicationId = "com.proyecto.acis"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
-        // El sufijo instala la variante de pruebas como una app independiente con sus propios datos.
         debug {
             applicationIdSuffix = ".pruebas"
             versionNameSuffix = "-pruebas"
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
         }
-        // Configura la optimización para la variante de publicación.
         release {
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
-    // Compatibilidad del código Java; no indica la versión del JDK que ejecuta Gradle.
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
-// implementation: app; testImplementation: JVM; androidTestImplementation: dispositivo.
 dependencies {
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")

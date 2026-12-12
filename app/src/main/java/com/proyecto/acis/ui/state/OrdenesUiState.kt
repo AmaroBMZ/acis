@@ -13,6 +13,7 @@ data class OrdenesUiState(
     val errorGeneral: String? = null,
     val datosCrear: DatosCrearOt = DatosCrearOt(),
     val erroresCrear: ErroresCrearOt = ErroresCrearOt(),
+    val formulariosDetalle: Map<String, FormularioDetalle> = emptyMap(),
     val mostrarErroresCrear: Boolean = false,
     val errorGuardarCrear: Boolean = false,
     val mensajeDetalle: Pair<String, String>? = null,

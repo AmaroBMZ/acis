@@ -122,6 +122,7 @@ fun LoginContent(
                 Text("Planificador · planificador@acis.cl · Planif123!", color = MaterialTheme.colorScheme.onSecondaryContainer)
                 Text("Técnico · tecnico@acis.cl · Tecnico123!", color = MaterialTheme.colorScheme.onSecondaryContainer)
                 Text("Cliente · cliente@acis.cl · Cliente123!", color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text("Segundo cliente · cliente2@acis.cl · Cliente2_123!", color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }
 

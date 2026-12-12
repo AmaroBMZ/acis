@@ -19,6 +19,7 @@ import com.proyecto.acis.domain.UsuariosRepository
 import com.proyecto.acis.domain.ValidadorOt
 import com.proyecto.acis.session.SesionActual
 import com.proyecto.acis.ui.state.OrdenesUiState
+import com.proyecto.acis.ui.state.FormularioDetalle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -103,24 +104,20 @@ class OrdenesViewModel(
 
     val perfil: Perfil get() = usuario?.perfil ?: Perfil.PLANIFICADOR
 
-    private val formulariosDetalle = mutableMapOf<String, FormularioDetalle>()
-
-    data class FormularioDetalle(
-        val diagnostico: String = "",
-        val actividad: String = "",
-        val materiales: String = "",
-        val observacion: String = "",
-        val respuesta: String = "",
-    )
-
-    fun formularioDetalle(orden: OrdenTrabajo): FormularioDetalle =
-        formulariosDetalle.getOrPut(orden.id) {
+    fun formularioDetalle(orden: OrdenTrabajo): FormularioDetalle {
+        val existente = _uiState.value.formulariosDetalle[orden.id]
+        if (existente != null) return existente
+        val inicial =
             FormularioDetalle(
                 diagnostico = orden.diagnostico,
                 actividad = orden.actividad,
                 materiales = orden.materiales,
             )
-        }
+        _uiState.value = _uiState.value.copy(
+            formulariosDetalle = _uiState.value.formulariosDetalle + (orden.id to inicial),
+        )
+        return inicial
+    }
 
     fun cambiarDiagnostico(id: String, valor: String) = cambiarDetalle(id) { it.copy(diagnostico = valor) }
     fun cambiarActividad(id: String, valor: String) = cambiarDetalle(id) { it.copy(actividad = valor) }
@@ -129,7 +126,10 @@ class OrdenesViewModel(
     fun cambiarRespuesta(id: String, valor: String) = cambiarDetalle(id) { it.copy(respuesta = valor) }
 
     private fun cambiarDetalle(id: String, cambio: (FormularioDetalle) -> FormularioDetalle) {
-        formulariosDetalle[id]?.let { formulariosDetalle[id] = cambio(it) }
+        val actual = _uiState.value.formulariosDetalle[id] ?: return
+        _uiState.value = _uiState.value.copy(
+            formulariosDetalle = _uiState.value.formulariosDetalle + (id to cambio(actual)),
+        )
     }
 
     val erroresCrear: ErroresCrearOt
@@ -395,8 +395,8 @@ class OrdenesViewModel(
     fun limpiarBorradores() {
         if (_uiState.value.ocupado) return
         nuevoFormulario()
-        formulariosDetalle.clear()
         _uiState.value = _uiState.value.copy(
+            formulariosDetalle = emptyMap(),
             mensajeDetalle = null,
             ordenInformeConErrores = null,
             ordenObservacionConError = null,

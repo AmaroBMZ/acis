@@ -2,7 +2,7 @@ package com.proyecto.acis
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import com.proyecto.acis.data.CuentasPrueba
+
 import org.junit.Rule
 import org.junit.Test
 
@@ -63,8 +63,17 @@ class LoginNavegacionTest {
         compose.onNodeWithText("+").assertDoesNotExist()
     }
 
-    // Rellena credenciales y espera a que la carga habilite el ingreso.
-    private fun entrar(correo: String, clave: String = CuentasPrueba.CLAVE) {
+    // Usa las credenciales sembradas por el backend y espera a que la carga habilite el ingreso.
+    private fun claveDePrueba(correo: String): String = when (correo.lowercase()) {
+        "admin@acis.cl" -> "Admin123!"
+        "planificador@acis.cl" -> "Planif123!"
+        "tecnico@acis.cl" -> "Tecnico123!"
+        "cliente@acis.cl" -> "Cliente123!"
+        "cliente2@acis.cl" -> "Cliente2_123!"
+        else -> error("No hay credenciales de prueba para $correo")
+    }
+
+    private fun entrar(correo: String, clave: String = claveDePrueba(correo)) {
         compose.onNodeWithText("Correo").performTextReplacement(correo)
         compose.onNodeWithText("Contraseña", substring = false).performTextReplacement(clave)
         compose.waitUntil(20_000) {

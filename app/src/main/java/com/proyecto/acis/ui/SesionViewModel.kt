@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 class SesionViewModel(
     private val repository: AutenticacionRepository,
@@ -39,7 +40,7 @@ class SesionViewModel(
             val resultado = repository.autenticar(correo.trim(), clave)
             val cuenta = resultado?.usuario
             if (cuenta == null || !cuenta.activo) {
-                _estado.value = _estado.value.copy(error = "Correo o contraseña incorrectos, o cuenta inactiva.")
+                _estado.value = _estado.value.copy(error = "Correo o contraseña incorrectos.")
             } else {
                 sesion.actualizar(cuenta, resultado.token)
             }
@@ -56,9 +57,15 @@ class SesionViewModel(
         if (_estado.value.ocupado) return
         _estado.value = _estado.value.copy(ocupado = true, error = null)
         viewModelScope.launch {
-            try { accion() }
-            catch (cancelada: CancellationException) { throw cancelada }
-            catch (_: Exception) {
+            try {
+                accion()
+            } catch (cancelada: CancellationException) {
+                throw cancelada
+            } catch (error: HttpException) {
+                val mensaje = if (error.code() == 401) "Correo o contraseña incorrectos."
+                else "No se pudo completar la operación. Inténtalo nuevamente."
+                _estado.value = _estado.value.copy(error = mensaje)
+            } catch (_: Exception) {
                 _estado.value = _estado.value.copy(error = "No se pudo completar la operación. Inténtalo nuevamente.")
             } finally {
                 _estado.value = _estado.value.copy(ocupado = false)
