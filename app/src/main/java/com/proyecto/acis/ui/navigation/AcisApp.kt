@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,12 +118,23 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
                     navigationIcon = {
                         // En la lista principal no hay un destino anterior dentro de este navegador.
                         if (rutaActual != null && rutaActual != RutasAcis.ORDENES) {
-                            TextButton(onClick = { navController.popBackStack() }, enabled = !viewModel.ocupado) {
-                                Text("Volver")
+                            IconButton(
+                                onClick = { navController.popBackStack() },
+                                enabled = !viewModel.ocupado,
+                            ) {
+                                Icon(
+                                    painter = painterResource(com.proyecto.acis.R.drawable.ic_arrow_back),
+                                    contentDescription = "Volver",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
                             }
                         }
                     },
-                    actions = { TextButton(onClick = onSalir, enabled = !viewModel.ocupado) { Text("Salir") } },
+                    actions = {
+                        if (rutaActual == RutasAcis.ORDENES) {
+                            TextButton(onClick = onSalir, enabled = !viewModel.ocupado) { Text("Cerrar sesión") }
+                        }
+                    },
                 )
                 viewModel.errorGeneral?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp)) }
                 if (viewModel.ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
