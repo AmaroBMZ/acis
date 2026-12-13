@@ -50,6 +50,7 @@ import androidx.navigation.compose.composable
 import com.proyecto.acis.data.EstadoOt
 import com.proyecto.acis.data.OrdenTrabajo
 import com.proyecto.acis.data.Perfil
+import com.proyecto.acis.data.hayInternetValidado
 import com.proyecto.acis.data.obtenerUbicacionCheckIn
 import java.io.File
 import java.util.UUID
@@ -85,7 +86,10 @@ internal fun DetalleOrden(
     val iniciarConUbicacion: () -> Unit = {
         buscandoUbicacion = true
         scopeUbicacion.launch {
-            val ubicacion = obtenerUbicacionCheckIn(context)
+            val ubicacion = obtenerUbicacionCheckIn(
+                context,
+                esperarUbicacionNueva = hayInternetValidado(context),
+            )
             viewModel.iniciarVisita(orden.id, ubicacion)
             buscandoUbicacion = false
         }

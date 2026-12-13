@@ -10,6 +10,7 @@ import com.proyecto.acis.data.OrdenesRemotoRepository
 import com.proyecto.acis.data.OfflineSyncCoordinator
 import com.proyecto.acis.data.UsuariosRemotoRepository
 import com.proyecto.acis.session.SesionActual
+import com.proyecto.acis.session.SesionPersistidaStore
 import com.proyecto.acis.ui.OrdenesViewModel
 import com.proyecto.acis.ui.ClimaViewModel
 import com.proyecto.acis.ui.SesionViewModel
@@ -31,7 +32,7 @@ class AcisApplication : Application() {
     val viewModelFactory = object : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val instancia = when (modelClass) {
-                SesionViewModel::class.java -> SesionViewModel(AutenticacionRemotaRepository(), sesion)
+                SesionViewModel::class.java -> SesionViewModel(AutenticacionRemotaRepository(), sesion, SesionPersistidaStore(this@AcisApplication))
                 OrdenesViewModel::class.java -> OrdenesViewModel(repository, sesion, usuariosRepository, ordenesRemotoRepository, sincronizador)
                 com.proyecto.acis.ui.UsuariosViewModel::class.java -> com.proyecto.acis.ui.UsuariosViewModel(usuariosRepository, sesion)
                 ClimaViewModel::class.java -> ClimaViewModel(ClimaRemotoRepository())

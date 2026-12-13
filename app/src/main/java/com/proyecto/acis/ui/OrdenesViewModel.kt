@@ -7,6 +7,7 @@ import com.proyecto.acis.data.OrdenTrabajo
 import com.proyecto.acis.data.OrdenesRemotoRepository
 import com.proyecto.acis.data.OrdenesRepository
 import com.proyecto.acis.data.OfflineSyncCoordinator
+import com.proyecto.acis.data.OperacionSincronizada
 import com.proyecto.acis.data.TipoOperacionSync
 import com.proyecto.acis.data.Perfil
 import com.proyecto.acis.data.PrioridadOt
@@ -62,6 +63,21 @@ class OrdenesViewModel(
         viewModelScope.launch {
             repository.ordenes.collect { lista ->
                 _uiState.value = _uiState.value.copy(ordenes = lista)
+            }
+        }
+        sincronizadorOffline?.let { sincronizador ->
+            viewModelScope.launch {
+                sincronizador.operacionesSincronizadas.collect { operacion ->
+                    val aviso = _uiState.value.mensajeDetalle
+                    if (aviso?.first == operacion.codigoOt && aviso.second.contains("se sincronizará")) {
+                        val mensaje = when (operacion.tipo) {
+                            TipoOperacionSync.CHECK_IN -> "Check-in sincronizado."
+                            TipoOperacionSync.INFORME -> "Informe sincronizado."
+                            TipoOperacionSync.FOTO -> "Foto sincronizada."
+                        }
+                        _uiState.value = _uiState.value.copy(mensajeDetalle = operacion.codigoOt to mensaje)
+                    }
+                }
             }
         }
         viewModelScope.launch {
@@ -290,15 +306,21 @@ class OrdenesViewModel(
         }
         if (!repository.iniciarVisita(id, ubicacion)) throw IllegalStateException("No se pudo guardar el check-in local")
         var pendienteSync = false
-        if (ordenesRemotas != null) try {
-            if (orden.estado == EstadoOt.ASIGNADA) ordenesRemotas.cambiarEstado(token, id, EstadoOt.ACEPTADA)
-            ordenesRemotas.checkIn(token, id, ubicacion)
-            refrescarDesdeServidor(id)
-        } catch (error: IOException) {
-            repository.encolarOperacion(id, TipoOperacionSync.CHECK_IN,
-                JSONObject().put("ubicacion", ubicacion ?: "").toString())
-            pendienteSync = true
-            sincronizadorOffline?.intentarAhora()
+        if (ordenesRemotas != null) {
+            if (sincronizadorOffline?.hayInternetValidado() == false) {
+                repository.encolarOperacion(id, TipoOperacionSync.CHECK_IN,
+                    JSONObject().put("ubicacion", ubicacion ?: "").toString())
+                pendienteSync = true
+            } else try {
+                if (orden.estado == EstadoOt.ASIGNADA) ordenesRemotas.cambiarEstado(token, id, EstadoOt.ACEPTADA)
+                ordenesRemotas.checkIn(token, id, ubicacion)
+                refrescarDesdeServidor(id)
+            } catch (error: IOException) {
+                repository.encolarOperacion(id, TipoOperacionSync.CHECK_IN,
+                    JSONObject().put("ubicacion", ubicacion ?: "").toString())
+                pendienteSync = true
+                sincronizadorOffline?.intentarAhora()
+            }
         }
 
         val guardado = ordenes.value.firstOrNull { it.id == id }?.estado == EstadoOt.EN_VISITA

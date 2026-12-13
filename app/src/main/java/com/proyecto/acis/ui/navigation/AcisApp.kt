@@ -50,13 +50,19 @@ import com.proyecto.acis.ui.components.OrdenNoDisponible
 @Composable
 fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuariosViewModel: com.proyecto.acis.ui.UsuariosViewModel, climaViewModel: com.proyecto.acis.ui.ClimaViewModel, modifier: Modifier = Modifier) {
     val usuario by sesionViewModel.usuario.collectAsState()
+    val restaurandoSesion by sesionViewModel.restaurando.collectAsState()
     var confirmarSalida by androidx.compose.runtime.saveable.rememberSaveable(usuario?.correo) { androidx.compose.runtime.mutableStateOf(false) }
     // Coordina la salida sin acoplar los ViewModels entre sí. No abandona una escritura en curso.
     val salir: () -> Unit = {
         if (!viewModel.ocupado && !usuariosViewModel.ocupado && !sesionViewModel.estado.value.ocupado) confirmarSalida = true
     }
     if (usuario == null) {
-        LoginScreen(sesionViewModel, modifier)
+        if (restaurandoSesion) {
+            Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                Text("Restaurando sesión…")
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
+        } else LoginScreen(sesionViewModel, modifier)
     } else if (usuario?.perfil == Perfil.ADMINISTRADOR) {
         // El administrador tiene su propio inicio y no entra al navegador operativo de órdenes.
         key(usuario?.correo) { com.proyecto.acis.ui.screens.usuarios.UsuariosScreen(usuariosViewModel, sesionViewModel, salir, modifier) }

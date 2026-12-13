@@ -90,7 +90,7 @@ class PersistenciaTest {
         db.readableDatabase.rawQuery("SELECT sal, hash FROM usuarios WHERE correo = 'antiguo@acis.cl'", null).use {
             assertTrue(it.moveToFirst()); assertEquals(sal, it.getString(0)); assertEquals(hash, it.getString(1))
         }
-        assertEquals(6, db.readableDatabase.version)
+        assertEquals(8, db.readableDatabase.version)
     }
 
     // Verifica credenciales, consulta parametrizada y conservación de cuentas al reabrir.
@@ -155,7 +155,7 @@ class PersistenciaTest {
         assertFalse(repo.borrar("inexistente"))
     }
 
-    // Simula v4 y migra a la versión actual (v6), conservando la OT sin inventarle un propietario.
+    // Simula v4 y migra a la versión actual (v8), conservando la OT sin inventarle un propietario.
     @Test fun migracionVersionCuatroConservaOrdenesSinExponerlasAUnCliente() {
         // Construye el esquema anterior, con un registro existente, en una base temporal.
         val ruta = context.getDatabasePath(nombre)

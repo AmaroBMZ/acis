@@ -8,4 +8,9 @@ data class OperacionPendiente(
     val payload: String,
 )
 
+data class OperacionSincronizada(
+    val codigoOt: String,
+    val tipo: TipoOperacionSync,
+)
+
 enum class TipoOperacionSync { CHECK_IN, INFORME, FOTO }

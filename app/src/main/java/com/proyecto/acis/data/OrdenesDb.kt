@@ -9,7 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper
 /**
  * Gestor de la base de datos SQLite local para el almacenamiento persistente de OTs sin conexión.
  */
-class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOpenHelper(context, nombre, null, 7) {
+class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOpenHelper(context, nombre, null, 8) {
     // La primera apertura crea órdenes, usuarios y configuración; las OTs demo las carga el repositorio.
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""

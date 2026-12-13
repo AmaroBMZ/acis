@@ -11,6 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,10 +29,18 @@ class OfflineSyncCoordinator(
     private val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
+    private val _operacionesSincronizadas = MutableSharedFlow<OperacionSincronizada>(extraBufferCapacity = 16)
+    val operacionesSincronizadas = _operacionesSincronizadas.asSharedFlow()
 
     fun iniciar() {
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = sincronizar()
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    sincronizar()
+                }
+            }
         })
         scope.launch { sesion.token.collect { if (!it.isNullOrBlank()) sincronizar() } }
     }
@@ -53,6 +63,7 @@ class OfflineSyncCoordinator(
             try {
                 enviar(token, operacion)
                 local.completarOperacion(operacion.id)
+                _operacionesSincronizadas.tryEmit(OperacionSincronizada(operacion.codigoOt, operacion.tipo))
             } catch (cancelada: CancellationException) {
                 throw cancelada
             } catch (_: Exception) {
@@ -89,9 +100,12 @@ class OfflineSyncCoordinator(
         local.guardarDesdeServidor(remoto.buscar(token, operacion.codigoOt).aDominio())
     }
 
-    private fun hayInternet(): Boolean {
+    fun hayInternetValidado(): Boolean {
         val network = connectivity.activeNetwork ?: return false
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
+
+    private fun hayInternet() = hayInternetValidado()
 }

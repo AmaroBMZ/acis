@@ -2,24 +2,31 @@ package com.proyecto.acis.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.proyecto.acis.data.Usuario
 import com.proyecto.acis.BuildConfig
 import com.proyecto.acis.domain.AutenticacionRepository
 import com.proyecto.acis.session.SesionActual
+import com.proyecto.acis.session.SesionPersistidaStore
 import com.proyecto.acis.ui.state.LoginUiState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import retrofit2.HttpException
 
 class SesionViewModel(
     private val repository: AutenticacionRepository,
     private val sesion: SesionActual,
+    private val sesionPersistida: SesionPersistidaStore? = null,
 ) : ViewModel() {
     private val _estado = MutableStateFlow(LoginUiState())
     val estado = _estado.asStateFlow()
     val usuario = sesion.usuario
+    private val _restaurando = MutableStateFlow(sesionPersistida != null)
+    val restaurando = _restaurando.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -27,7 +34,20 @@ class SesionViewModel(
                 _estado.value = _estado.value.copy(usuario = cuenta)
             }
         }
+        restaurarSesion()
         cargar()
+    }
+
+    private fun restaurarSesion() {
+        val store = sesionPersistida ?: return
+        viewModelScope.launch {
+            try {
+                val guardada = withContext(Dispatchers.IO) { store.cargar() }
+                if (guardada != null) sesion.actualizar(guardada.usuario, guardada.token)
+            } finally {
+                _restaurando.value = false
+            }
+        }
     }
 
     fun cargar() = ejecutar {
@@ -44,6 +64,9 @@ class SesionViewModel(
             if (cuenta == null || !cuenta.activo) {
                 _estado.value = _estado.value.copy(error = "Correo o contraseña incorrectos.")
             } else {
+                resultado.token?.takeIf { it.isNotBlank() }?.let { token ->
+                    guardarSesion(cuenta, token)
+                }
                 sesion.actualizar(cuenta, resultado.token)
             }
         }
@@ -52,6 +75,7 @@ class SesionViewModel(
     fun cerrarSesion() {
         if (_estado.value.ocupado) return
         sesion.actualizar(null)
+        sesionPersistida?.let { store -> viewModelScope.launch(Dispatchers.IO) { store.borrar() } }
         _estado.value = _estado.value.copy(error = null)
     }
 
@@ -85,8 +109,19 @@ class SesionViewModel(
             _estado.value = _estado.value.copy(error = "No se pudo actualizar el perfil.", perfilGuardado = false)
             return@ejecutar
         }
+        guardarSesion(actualizado.usuario, actualizado.token)
         sesion.actualizar(actualizado.usuario, actualizado.token)
         _estado.value = _estado.value.copy(perfilGuardado = true, error = null)
+    }
+
+    private suspend fun guardarSesion(usuario: Usuario, token: String) {
+        val store = sesionPersistida ?: return
+        try {
+            withContext(Dispatchers.IO) { store.guardar(usuario, token) }
+        } catch (_: Exception) {
+            // La sesión en línea sigue siendo válida aunque el dispositivo no permita persistirla.
+            _estado.value = _estado.value.copy(mensajeCuenta = "Sesión iniciada. No se pudo guardar para uso sin conexión en este dispositivo.")
+        }
     }
 
     private fun ejecutar(accion: suspend () -> Unit) {
