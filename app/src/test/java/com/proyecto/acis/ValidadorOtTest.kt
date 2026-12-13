@@ -8,7 +8,7 @@ import org.junit.Test
 // Pruebas JVM de reglas de negocio; copy cambia un campo del caso válido para aislar cada error.
 class ValidadorOtTest {
     private val valido = DatosCrearOt("Local 1", "Equipo 1", "Mantención", TipoOt.PREVENTIVA,
-        PrioridadOt.MEDIA, "18/11/2026", "09:30")
+        PrioridadOt.MEDIA, "18/11/2026", "09:30").copy(ubicacionLocal = "Concepción, Chile")
 
     // Comprueba el caso base que cumple todos los requisitos.
     @Test fun formularioCompletoEsValido() {

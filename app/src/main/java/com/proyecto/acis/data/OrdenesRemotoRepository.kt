@@ -30,12 +30,13 @@ class OrdenesRemotoRepository(
         equipo: String,
         descripcion: String,
         fechaProgramada: String,
+        ubicacionLocal: String,
         tipo: TipoOt,
         prioridad: PrioridadOt,
         tecnicoCorreo: String,
     ): OrdenApiDto = api.crear(
         bearer(token),
-        OrdenRequestApi(clienteCorreo, local, equipo, descripcion, fechaProgramada,
+        OrdenRequestApi(clienteCorreo, local, equipo, descripcion, fechaProgramada, ubicacionLocal,
             tipo.name, prioridad.name, tecnicoCorreo),
     )
 
@@ -49,6 +50,7 @@ class OrdenesRemotoRepository(
                 equipo = orden.equipo,
                 descripcion = orden.descripcion,
                 fechaProgramada = orden.fechaProgramada,
+                ubicacionLocal = orden.ubicacionLocal,
                 tipo = orden.tipo.name,
                 prioridad = orden.prioridad.name,
                 tecnicoAsignado = tecnicoCorreo,

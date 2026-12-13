@@ -227,6 +227,7 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
                 composable(RutasAcis.CREAR) {
                     CrearOrden(
                         viewModel = viewModel,
+                        climaViewModel = climaViewModel,
                         onCrear = {
                             viewModel.crear { id ->
                                 if (id != null) {
@@ -248,6 +249,7 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
                         EditarOrden(
                             orden = orden,
                             viewModel = viewModel,
+                            climaViewModel = climaViewModel,
                             onVolver = { navController.popBackStack() },
                         )
                     } else OrdenNoDisponible { navController.popBackStack() }

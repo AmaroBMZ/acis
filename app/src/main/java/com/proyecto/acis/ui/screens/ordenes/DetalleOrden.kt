@@ -146,6 +146,16 @@ internal fun DetalleOrden(
                 }
             }
         }
+        if (perfil == Perfil.PLANIFICADOR || perfil == Perfil.TECNICO) {
+            item {
+                PronosticoPlanificacionCard(
+                    viewModel = climaViewModel,
+                    ubicacionLocal = orden.ubicacionLocal,
+                    fecha = orden.fechaProgramada.substringBefore(' '),
+                    hora = orden.fechaProgramada.substringAfter(' ', ""),
+                )
+            }
+        }
         if (coordenadas != null) {
             item {
                 ClimaActualCard(

@@ -21,6 +21,7 @@ data class DatosCrearOt(
     val hora: String = "",
     val clienteCorreo: String = CuentasPrueba.CLIENTE,
     val tecnicoCorreo: String = "tecnico@acis.cl",
+    val ubicacionLocal: String = "",
 )
 
 /**
@@ -36,10 +37,11 @@ data class ErroresCrearOt(
     val hora: String? = null,
     val clienteCorreo: String? = null,
     val tecnicoCorreo: String? = null,
+    val ubicacionLocal: String? = null,
 ) {
     // Retorna true si al menos un campo tiene un mensaje de error
     val hayErrores: Boolean
-        get() = listOf(local, equipo, descripcion, tipo, prioridad, fecha, hora, clienteCorreo, tecnicoCorreo).any { it != null }
+        get() = listOf(local, equipo, descripcion, tipo, prioridad, fecha, hora, clienteCorreo, tecnicoCorreo, ubicacionLocal).any { it != null }
 }
 
 /**
@@ -73,6 +75,7 @@ object ValidadorOt {
         hora = if (!Regex("([01][0-9]|2[0-3]):[0-5][0-9]").matches(datos.hora)) "Selecciona una hora válida (HH:mm)" else null,
         clienteCorreo = if (datos.clienteCorreo !in clientes) "Selecciona un cliente activo" else null,
         tecnicoCorreo = if (datos.tecnicoCorreo !in tecnicos) "Selecciona un técnico activo" else null,
+        ubicacionLocal = if (datos.ubicacionLocal.isBlank()) "Ingresa la comuna o localidad del servicio" else null,
     )
 
     // Comprueba formato exacto y calendario real; no exige que la fecha esté en el futuro.

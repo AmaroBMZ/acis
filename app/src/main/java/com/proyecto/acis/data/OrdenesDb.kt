@@ -9,13 +9,14 @@ import android.database.sqlite.SQLiteOpenHelper
 /**
  * Gestor de la base de datos SQLite local para el almacenamiento persistente de OTs sin conexión.
  */
-class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOpenHelper(context, nombre, null, 8) {
+class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOpenHelper(context, nombre, null, 9) {
     // La primera apertura crea órdenes, usuarios y configuración; las OTs demo las carga el repositorio.
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE ordenes (
                 id TEXT PRIMARY KEY,
                 local TEXT NOT NULL,
+                ubicacionLocal TEXT NOT NULL DEFAULT '',
                 equipo TEXT NOT NULL,
                 descripcion TEXT NOT NULL,
                 fechaProgramada TEXT NOT NULL,
@@ -72,6 +73,7 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
             }, SQLiteDatabase.CONFLICT_IGNORE)
         }
         if (oldVersion < 7) crearColaSync(db)
+        if (oldVersion < 9) db.execSQL("ALTER TABLE ordenes ADD COLUMN ubicacionLocal TEXT NOT NULL DEFAULT ''")
     }
 
     private fun crearColaSync(db: SQLiteDatabase) {
@@ -201,6 +203,7 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
                 add(OrdenTrabajo(
                     id = cursor.valor("id"),
                     local = cursor.valor("local"),
+                    ubicacionLocal = cursor.valor("ubicacionLocal"),
                     equipo = cursor.valor("equipo"),
                     descripcion = cursor.valor("descripcion"),
                     fechaProgramada = cursor.valor("fechaProgramada"),
@@ -278,6 +281,7 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
     private fun valores(orden: OrdenTrabajo) = ContentValues().apply {
         put("id", orden.id)
         put("local", orden.local)
+        put("ubicacionLocal", orden.ubicacionLocal)
         put("equipo", orden.equipo)
         put("descripcion", orden.descripcion)
         put("fechaProgramada", orden.fechaProgramada)

@@ -36,6 +36,7 @@ import com.proyecto.acis.data.TipoOt
 import java.util.Calendar
 import java.util.Locale
 import com.proyecto.acis.ui.OrdenesViewModel
+import com.proyecto.acis.ui.ClimaViewModel
 import com.proyecto.acis.ui.components.*
 
 /**
@@ -45,6 +46,7 @@ import com.proyecto.acis.ui.components.*
 @Composable
 internal fun CrearOrden(
     viewModel: OrdenesViewModel,
+    climaViewModel: ClimaViewModel,
     onCrear: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -71,6 +73,8 @@ internal fun CrearOrden(
         item { SelectorCliente(viewModel) }
         item { SelectorTecnico(viewModel) }
         item { CampoFormulario(datos.local, viewModel::cambiarLocal, "Local", errores.local) }
+        item { CampoFormulario(datos.ubicacionLocal, viewModel::cambiarUbicacionLocal,
+            "Comuna o localidad (para pronóstico)", errores.ubicacionLocal) }
         item { CampoFormulario(datos.equipo, viewModel::cambiarEquipo, "Equipo", errores.equipo) }
         item { CampoFormulario(datos.descripcion, viewModel::cambiarDescripcion,
             "Descripción del trabajo", errores.descripcion, minLines = 3) }
@@ -138,6 +142,11 @@ internal fun CrearOrden(
             ) { Text(if (datos.hora.isNotBlank()) "Hora: ${datos.hora}" else "Seleccionar hora") }
         }
         if (errores.hora != null) item { ErrorSeleccion(errores.hora) }
+        item {
+            PronosticoPlanificacionCard(
+                climaViewModel, datos.ubicacionLocal, datos.fecha, datos.hora,
+            )
+        }
         if (viewModel.errorGuardarCrear) item {
             Text("No se pudo guardar la OT.", color = MaterialTheme.colorScheme.error)
         }

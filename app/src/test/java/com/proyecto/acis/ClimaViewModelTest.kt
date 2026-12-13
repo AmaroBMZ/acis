@@ -2,6 +2,7 @@ package com.proyecto.acis
 
 import com.proyecto.acis.domain.ClimaActual
 import com.proyecto.acis.domain.ClimaRepository
+import com.proyecto.acis.domain.PronosticoClima
 import com.proyecto.acis.ui.ClimaViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +26,8 @@ class ClimaViewModelTest {
             check(!falla)
             return ClimaActual("2026-12-11T12:00", 18.5, 65, 2)
         }
+        override suspend fun consultarPronostico(ubicacionLocal: String, fechaProgramada: String) =
+            PronosticoClima("Concepción", "13/12/2026", 60, 45.0)
     }
 
     @Before fun preparar() { Dispatchers.setMain(dispatcher) }

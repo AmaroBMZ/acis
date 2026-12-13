@@ -79,6 +79,16 @@ class OrdenesViewModel(
                     }
                 }
             }
+            viewModelScope.launch {
+                sincronizador.operacionesPendientesAtencion.collect { operacion ->
+                    val mensaje = when (operacion.tipo) {
+                        TipoOperacionSync.FOTO -> "Foto pendiente: la OT está cerrada en el servidor. La evidencia sigue guardada en este teléfono."
+                        TipoOperacionSync.INFORME -> "Informe pendiente: el servidor rechazó la operación por el estado actual de la OT. Los datos siguen guardados en este teléfono."
+                        TipoOperacionSync.CHECK_IN -> "Check-in pendiente: el servidor rechazó la operación por el estado actual de la OT. Los datos siguen guardados en este teléfono."
+                    }
+                    _uiState.value = _uiState.value.copy(mensajeDetalle = operacion.codigoOt to mensaje)
+                }
+            }
         }
         viewModelScope.launch {
             repository.cargar()
@@ -179,6 +189,7 @@ class OrdenesViewModel(
     fun cambiarCliente(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(clienteCorreo = valor)) }
     fun cambiarTecnico(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(tecnicoCorreo = valor)) }
     fun cambiarLocal(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(local = valor)) }
+    fun cambiarUbicacionLocal(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(ubicacionLocal = valor)) }
     fun cambiarEquipo(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(equipo = valor)) }
     fun cambiarDescripcion(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(descripcion = valor)) }
     fun cambiarTipo(valor: TipoOt) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(tipo = valor)) }
@@ -191,6 +202,7 @@ class OrdenesViewModel(
         _uiState.value = _uiState.value.copy(
             datosCrear = DatosCrearOt(
                 local = orden.local,
+                ubicacionLocal = orden.ubicacionLocal,
                 equipo = orden.equipo,
                 descripcion = orden.descripcion,
                 tipo = orden.tipo,
@@ -221,6 +233,7 @@ class OrdenesViewModel(
                 token,
                 actual.copy(
                     local = datos.local,
+                    ubicacionLocal = datos.ubicacionLocal,
                     equipo = datos.equipo,
                     descripcion = datos.descripcion,
                     fechaProgramada = "${datos.fecha} ${datos.hora}",
@@ -234,7 +247,7 @@ class OrdenesViewModel(
             repository.guardarDesdeServidor(respuesta.aDominio())
         } else {
             repository.actualizarDatos(
-                id, datos.local, datos.equipo, datos.descripcion,
+                id, datos.local, datos.ubicacionLocal, datos.equipo, datos.descripcion,
                 "${datos.fecha} ${datos.hora}", tipo, prioridad, datos.clienteCorreo, tecnico.nombre,
             )
         }
@@ -256,13 +269,13 @@ class OrdenesViewModel(
             if (token.isNullOrBlank()) return null
             val creada = ordenesRemotas.crear(
                 token, datos.clienteCorreo, datos.local, datos.equipo, datos.descripcion,
-                "${datos.fecha} ${datos.hora}", tipo, prioridad, tecnico.correo,
+                "${datos.fecha} ${datos.hora}", datos.ubicacionLocal, tipo, prioridad, tecnico.correo,
             )
             if (!repository.guardarDesdeServidor(creada.aDominio())) return null
             creada.codigoOt
         } else {
             repository.crear(
-                datos.local, datos.equipo, datos.descripcion,
+                datos.local, datos.ubicacionLocal, datos.equipo, datos.descripcion,
                 "${datos.fecha} ${datos.hora}", tipo, prioridad, datos.clienteCorreo, tecnico.nombre,
             )
         }

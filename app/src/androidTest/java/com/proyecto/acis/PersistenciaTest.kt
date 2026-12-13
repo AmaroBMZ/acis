@@ -109,7 +109,7 @@ class PersistenciaTest {
     // Recorre transiciones válidas e inválidas y comprueba el cierre leyendo SQLite otra vez.
     @Test fun cicloDeOrdenRechazaSaltosYConservaDatosAlReabrir() = runBlocking {
         repo.cargar()
-        val id = repo.crear("Local nuevo", "Equipo", "Mantención", "18/11/2026 10:00",
+        val id = repo.crear("Local nuevo", "Concepción, Chile", "Equipo", "Mantención", "18/11/2026 10:00",
             TipoOt.PREVENTIVA, PrioridadOt.MEDIA, "cliente2@acis.cl", OrdenesRepository.TECNICO_DEMO)!!
         assertFalse(repo.aprobar(id))
         assertTrue(repo.aceptar(id))
@@ -147,7 +147,7 @@ class PersistenciaTest {
     // Lee directamente la base para confirmar los cambios realizados por el repositorio.
     @Test fun actualizacionPersisteClienteYCampos() = runBlocking {
         repo.cargar()
-        assertTrue(repo.actualizarDatos("OT-1001", "Nuevo local", "Nuevo equipo", "Descripción",
+        assertTrue(repo.actualizarDatos("OT-1001", "Nuevo local", "Concepción, Chile", "Nuevo equipo", "Descripción",
             "19/11/2026 12:00", TipoOt.CORRECTIVA, PrioridadOt.ALTA, "cliente2@acis.cl", OrdenesRepository.TECNICO_DEMO))
         val guardada = db.leer().single { it.id == "OT-1001" }
         assertEquals("Nuevo local", guardada.local)
@@ -155,7 +155,7 @@ class PersistenciaTest {
         assertFalse(repo.borrar("inexistente"))
     }
 
-    // Simula v4 y migra a la versión actual (v8), conservando la OT sin inventarle un propietario.
+    // Simula v4 y migra a la versión actual, conservando la OT sin inventarle un propietario.
     @Test fun migracionVersionCuatroConservaOrdenesSinExponerlasAUnCliente() {
         // Construye el esquema anterior, con un registro existente, en una base temporal.
         val ruta = context.getDatabasePath(nombre)

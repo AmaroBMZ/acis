@@ -21,6 +21,7 @@ class ValidadorOtTest {
 
         assertTrue("Debe indicar que existen errores en los datos vacíos", errores.hayErrores)
         assertNotNull("Debe exigir el campo local", errores.local)
+        assertNotNull("Debe exigir la comuna/localidad", errores.ubicacionLocal)
         assertNotNull("Debe exigir el campo equipo", errores.equipo)
         assertNotNull("Debe exigir el campo descripción", errores.descripcion)
         assertNotNull("Debe exigir el tipo de trabajo", errores.tipo)
@@ -39,11 +40,13 @@ class ValidadorOtTest {
             prioridad = PrioridadOt.ALTA,
             fecha = "28/10/2026",
             hora = "10:00",
+            ubicacionLocal = "Concepción, Chile",
         )
         val errores = ValidadorOt.crear(datosValidos)
 
         assertFalse("No debe contener errores cuando todos los datos son válidos", errores.hayErrores)
         assertNull(errores.local)
+        assertNull(errores.ubicacionLocal)
         assertNull(errores.equipo)
         assertNull(errores.descripcion)
         assertNull(errores.tipo)

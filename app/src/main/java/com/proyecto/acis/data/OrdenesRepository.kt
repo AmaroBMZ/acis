@@ -41,6 +41,7 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
     // Crea una nueva Orden de Trabajo
     private fun crearInterno(
         local: String,
+        ubicacionLocal: String,
         equipo: String,
         descripcion: String,
         fecha: String,
@@ -57,6 +58,7 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         val nueva = OrdenTrabajo(
             id = id,
             local = local.trim(),
+            ubicacionLocal = ubicacionLocal.trim(),
             equipo = equipo.trim(),
             descripcion = descripcion.trim(),
             fechaProgramada = fecha.trim(),
@@ -76,6 +78,7 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
     private fun actualizarDatosInterno(
         id: String,
         local: String,
+        ubicacionLocal: String,
         equipo: String,
         descripcion: String,
         fecha: String,
@@ -88,6 +91,7 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         // copy crea otra instancia inmutable con los campos modificados.
         val nueva = actual.copy(
             local = local.trim(),
+            ubicacionLocal = ubicacionLocal.trim(),
             equipo = equipo.trim(),
             descripcion = descripcion.trim(),
             fechaProgramada = fecha.trim(),
@@ -224,6 +228,7 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
             OrdenTrabajo(
                 id = item.getString("id"),
                 local = item.optString("local"),
+                ubicacionLocal = item.optString("ubicacionLocal"),
                 equipo = item.optString("equipo"),
                 descripcion = item.optString("descripcion"),
                 fechaProgramada = item.optString("fechaProgramada"),
@@ -428,10 +433,10 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         guardado
     }
     suspend fun autenticar(correo: String, clave: String) = enIo { autenticarInterno(correo, clave) }
-    suspend fun crear(local: String, equipo: String, descripcion: String, fecha: String, tipo: TipoOt, prioridad: PrioridadOt, clienteCorreo: String, tecnico: String) =
-        enIo { crearInterno(local, equipo, descripcion, fecha, tipo, prioridad, clienteCorreo, tecnico) }
-    suspend fun actualizarDatos(id: String, local: String, equipo: String, descripcion: String, fecha: String, tipo: TipoOt, prioridad: PrioridadOt, clienteCorreo: String, tecnico: String) =
-        enIo { actualizarDatosInterno(id, local, equipo, descripcion, fecha, tipo, prioridad, clienteCorreo, tecnico) }
+    suspend fun crear(local: String, ubicacionLocal: String, equipo: String, descripcion: String, fecha: String, tipo: TipoOt, prioridad: PrioridadOt, clienteCorreo: String, tecnico: String) =
+        enIo { crearInterno(local, ubicacionLocal, equipo, descripcion, fecha, tipo, prioridad, clienteCorreo, tecnico) }
+    suspend fun actualizarDatos(id: String, local: String, ubicacionLocal: String, equipo: String, descripcion: String, fecha: String, tipo: TipoOt, prioridad: PrioridadOt, clienteCorreo: String, tecnico: String) =
+        enIo { actualizarDatosInterno(id, local, ubicacionLocal, equipo, descripcion, fecha, tipo, prioridad, clienteCorreo, tecnico) }
     suspend fun asignar(id: String, tecnico: String) = enIo { asignarInterno(id, tecnico) }
     suspend fun aceptar(id: String) = enIo { aceptarInterno(id) }
     suspend fun iniciarVisita(id: String, ubicacion: String?) = enIo { iniciarVisitaInterno(id, ubicacion) }

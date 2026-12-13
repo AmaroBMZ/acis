@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import retrofit2.HttpException
 
 /** Vacía, en orden, la cola persistente cuando hay red y sesión autenticada. */
 class OfflineSyncCoordinator(
@@ -29,8 +30,11 @@ class OfflineSyncCoordinator(
     private val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
+    private val operacionesConConflicto = mutableSetOf<Long>()
     private val _operacionesSincronizadas = MutableSharedFlow<OperacionSincronizada>(extraBufferCapacity = 16)
     val operacionesSincronizadas = _operacionesSincronizadas.asSharedFlow()
+    private val _operacionesPendientesAtencion = MutableSharedFlow<OperacionPendienteAtencion>(extraBufferCapacity = 16)
+    val operacionesPendientesAtencion = _operacionesPendientesAtencion.asSharedFlow()
 
     fun iniciar() {
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
@@ -60,12 +64,23 @@ class OfflineSyncCoordinator(
         val token = sesion.token.value?.takeIf { it.isNotBlank() } ?: return@withLock
         if (!hayInternet()) return@withLock
         for (operacion in local.operacionesPendientes()) {
+            if (operacion.id in operacionesConConflicto) continue
             try {
                 enviar(token, operacion)
                 local.completarOperacion(operacion.id)
                 _operacionesSincronizadas.tryEmit(OperacionSincronizada(operacion.codigoOt, operacion.tipo))
             } catch (cancelada: CancellationException) {
                 throw cancelada
+            } catch (error: HttpException) {
+                if (error.code() == 409) {
+                    // Conserva la operación local y deja avanzar las operaciones de otras OT.
+                    operacionesConConflicto += operacion.id
+                    _operacionesPendientesAtencion.tryEmit(
+                        OperacionPendienteAtencion(operacion.codigoOt, operacion.tipo),
+                    )
+                    continue
+                }
+                break
             } catch (_: Exception) {
                 // Conserva la operación para reintentar al recuperar conectividad o sesión.
                 break

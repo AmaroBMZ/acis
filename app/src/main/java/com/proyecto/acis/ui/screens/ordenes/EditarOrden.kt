@@ -39,6 +39,7 @@ import com.proyecto.acis.ui.components.SuccessToast
 import java.util.Calendar
 import java.util.Locale
 import com.proyecto.acis.ui.OrdenesViewModel
+import com.proyecto.acis.ui.ClimaViewModel
 import com.proyecto.acis.ui.components.*
 
 /**
@@ -49,6 +50,7 @@ import com.proyecto.acis.ui.components.*
 internal fun EditarOrden(
     orden: OrdenTrabajo,
     viewModel: OrdenesViewModel,
+    climaViewModel: ClimaViewModel,
     onVolver: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -84,6 +86,8 @@ internal fun EditarOrden(
             item { SelectorCliente(viewModel) }
             item { SelectorTecnico(viewModel) }
             item { CampoFormulario(datos.local, viewModel::cambiarLocal, "Local", errores.local) }
+            item { CampoFormulario(datos.ubicacionLocal, viewModel::cambiarUbicacionLocal,
+                "Comuna o localidad (para pronóstico)", errores.ubicacionLocal) }
             item { CampoFormulario(datos.equipo, viewModel::cambiarEquipo, "Equipo", errores.equipo) }
             item { CampoFormulario(datos.descripcion, viewModel::cambiarDescripcion,
                 "Descripción del trabajo", errores.descripcion, minLines = 3) }
@@ -150,6 +154,11 @@ internal fun EditarOrden(
                 ) { Text(if (datos.hora.isNotBlank()) "Hora: ${datos.hora}" else "Seleccionar hora") }
             }
             if (errores.hora != null) item { ErrorSeleccion(errores.hora) }
+            item {
+                PronosticoPlanificacionCard(
+                    climaViewModel, datos.ubicacionLocal, datos.fecha, datos.hora,
+                )
+            }
             item {
                 Button(
                     onClick = {

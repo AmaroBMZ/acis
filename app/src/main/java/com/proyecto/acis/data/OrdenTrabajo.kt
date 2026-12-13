@@ -75,4 +75,6 @@ data class OrdenTrabajo(
     val ultimaActualizacion: Long = 0L,
     // Las órdenes antiguas quedan sin cliente hasta que el planificador las asigne.
     val clienteCorreo: String = "",
+    // Comuna/localidad del servicio para consultar el pronóstico antes de programar la visita.
+    val ubicacionLocal: String = "",
 )
