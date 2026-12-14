@@ -9,7 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper
 /**
  * Gestor de la base de datos SQLite local para el almacenamiento persistente de OTs sin conexión.
  */
-class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOpenHelper(context, nombre, null, 10) {
+class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOpenHelper(context, nombre, null, 11) {
     // La primera apertura crea órdenes, usuarios y configuración; las OTs demo las carga el repositorio.
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -35,7 +35,12 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
                 fechaConformidad TEXT NOT NULL,
                 fotoEvidencia TEXT NOT NULL DEFAULT '',
                 ultimaActualizacion INTEGER NOT NULL DEFAULT 0,
-                clienteCorreo TEXT NOT NULL DEFAULT ''
+                clienteCorreo TEXT NOT NULL DEFAULT '',
+                equipoTrabajoId INTEGER,
+                equipoTrabajoNombre TEXT NOT NULL DEFAULT '',
+                tecnicosEquipo TEXT NOT NULL DEFAULT '',
+                checkInPor TEXT NOT NULL DEFAULT '',
+                finalizadaPor TEXT NOT NULL DEFAULT ''
             )
         """.trimIndent())
         crearUsuarios(db)
@@ -74,6 +79,13 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
         }
         if (oldVersion < 7) crearColaSync(db)
         if (oldVersion < 9) db.execSQL("ALTER TABLE ordenes ADD COLUMN ubicacionLocal TEXT NOT NULL DEFAULT ''")
+        if (oldVersion < 11) {
+            db.execSQL("ALTER TABLE ordenes ADD COLUMN equipoTrabajoId INTEGER")
+            db.execSQL("ALTER TABLE ordenes ADD COLUMN equipoTrabajoNombre TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE ordenes ADD COLUMN tecnicosEquipo TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE ordenes ADD COLUMN checkInPor TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE ordenes ADD COLUMN finalizadaPor TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     private fun crearColaSync(db: SQLiteDatabase) {
@@ -226,6 +238,11 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
                     fotoEvidencia = cursor.valor("fotoEvidencia"),
                     ultimaActualizacion = cursor.getLong(cursor.getColumnIndexOrThrow("ultimaActualizacion")),
                     clienteCorreo = cursor.valor("clienteCorreo"),
+                    equipoTrabajoId = cursor.nullableLong("equipoTrabajoId"),
+                    equipoTrabajoNombre = cursor.valor("equipoTrabajoNombre"),
+                    tecnicosEquipo = cursor.valor("tecnicosEquipo").split('|').filter { it.isNotBlank() },
+                    checkInPor = cursor.valor("checkInPor"),
+                    finalizadaPor = cursor.valor("finalizadaPor"),
                 ))
             }
         }
@@ -301,8 +318,16 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
         put("fotoEvidencia", orden.fotoEvidencia)
         put("ultimaActualizacion", orden.ultimaActualizacion)
         put("clienteCorreo", orden.clienteCorreo)
+        if (orden.equipoTrabajoId == null) putNull("equipoTrabajoId") else put("equipoTrabajoId", orden.equipoTrabajoId)
+        put("equipoTrabajoNombre", orden.equipoTrabajoNombre)
+        put("tecnicosEquipo", orden.tecnicosEquipo.joinToString("|"))
+        put("checkInPor", orden.checkInPor)
+        put("finalizadaPor", orden.finalizadaPor)
     }
 
     // Busca la columna por nombre y convierte un valor SQL nulo en una cadena vacía.
     private fun Cursor.valor(campo: String): String = getString(getColumnIndexOrThrow(campo)).orEmpty()
+    private fun Cursor.nullableLong(campo: String): Long? = getColumnIndexOrThrow(campo).let { indice ->
+        if (isNull(indice)) null else getLong(indice)
+    }
 }

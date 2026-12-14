@@ -213,7 +213,7 @@ internal fun ListaOrdenesAdaptada(
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Text(
-                            text = "Equipo: ${ordenReciente.equipo}\n${ordenReciente.descripcion}",
+                            text = "${ordenReciente.equipoTrabajoNombre.takeIf { it.isNotBlank() }?.let { "Equipo de trabajo: $it\n" }.orEmpty()}Activo: ${ordenReciente.equipo}\n${ordenReciente.descripcion}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                         )
@@ -297,7 +297,7 @@ internal fun ListaOrdenesAdaptada(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = orden.equipo,
+                            text = "${orden.equipoTrabajoNombre.takeIf { it.isNotBlank() }?.let { "Equipo de trabajo: $it · " }.orEmpty()}Activo: ${orden.equipo}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -306,7 +306,7 @@ internal fun ListaOrdenesAdaptada(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                        Text("Técnico: ${if (orden.tecnico.isNotBlank()) etiquetaTecnico(orden.tecnico) else "Sin asignar"}",
+                        Text("${if (orden.equipoTrabajoNombre.isNotBlank()) "Equipo: ${orden.equipoTrabajoNombre}" else "Técnico: ${if (orden.tecnico.isNotBlank()) etiquetaTecnico(orden.tecnico) else "Sin asignar"}"}",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                             PrioridadBadge(orden.prioridad)

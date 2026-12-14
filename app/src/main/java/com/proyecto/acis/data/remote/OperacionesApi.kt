@@ -22,6 +22,7 @@ data class OrdenRequestApi(
     val tipo: String,
     val prioridad: String,
     val tecnicoAsignado: String?,
+    val equipoTrabajoId: Long? = null,
 )
 
 data class OrdenApiDto(
@@ -47,6 +48,11 @@ data class OrdenApiDto(
     val fechaConformidad: String? = null,
     val fotoEvidencia: String? = null,
     val ultimaActualizacion: Long? = null,
+    val equipoTrabajoId: Long? = null,
+    val equipoTrabajoNombre: String? = null,
+    val tecnicosEquipo: List<String>? = null,
+    val checkInPor: String? = null,
+    val finalizadaPor: String? = null,
 )
 
 fun OrdenApiDto.aDominio() = com.proyecto.acis.data.OrdenTrabajo(
@@ -72,6 +78,11 @@ fun OrdenApiDto.aDominio() = com.proyecto.acis.data.OrdenTrabajo(
     fotoEvidencia = fotoEvidencia.orEmpty(),
     ultimaActualizacion = ultimaActualizacion ?: 0L,
     clienteCorreo = clienteCorreo,
+    equipoTrabajoId = equipoTrabajoId,
+    equipoTrabajoNombre = equipoTrabajoNombre.orEmpty(),
+    tecnicosEquipo = tecnicosEquipo.orEmpty(),
+    checkInPor = checkInPor.orEmpty(),
+    finalizadaPor = finalizadaPor.orEmpty(),
 )
 
 data class EstadoOrdenRequest(
@@ -131,6 +142,20 @@ interface OrdenesApi {
         @Header("Authorization") authorization: String,
         @Path("codigoOt") codigoOt: String,
     )
+}
+
+data class EquipoTrabajoApiDto(val id: Long, val nombre: String, val tecnicoCorreos: List<String> = emptyList())
+data class EquipoTrabajoRequestApi(val nombre: String, val tecnicoCorreos: List<String>)
+
+interface EquiposTrabajoApi {
+    @GET("api/equipos")
+    suspend fun listar(@Header("Authorization") authorization: String): List<EquipoTrabajoApiDto>
+    @POST("api/equipos")
+    suspend fun crear(@Header("Authorization") authorization: String, @Body request: EquipoTrabajoRequestApi): EquipoTrabajoApiDto
+    @PUT("api/equipos/{id}")
+    suspend fun actualizar(@Header("Authorization") authorization: String, @Path("id") id: Long, @Body request: EquipoTrabajoRequestApi): EquipoTrabajoApiDto
+    @DELETE("api/equipos/{id}")
+    suspend fun eliminar(@Header("Authorization") authorization: String, @Path("id") id: Long)
 }
 
 interface IntervencionesApi {

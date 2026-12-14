@@ -131,6 +131,21 @@ class OrdenesViewModel(
 
     val clientesActivos get() = usuarios.value.filter { it.activo && it.perfil == Perfil.CLIENTE }
     val tecnicosActivos get() = usuarios.value.filter { it.activo && it.perfil == Perfil.TECNICO }
+
+    /** Refresca el catálogo remoto al entrar a Equipo, para no depender de una carga anterior de sesión. */
+    fun refrescarDirectorioTecnicos() {
+        val token = sesion.token.value ?: return
+        val remoto = usuariosRemotos ?: return
+        viewModelScope.launch {
+            try {
+                remoto.cargar(token)
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    errorGeneral = "No se pudo actualizar la lista de técnicos. Revisa la conexión y tu sesión de planificador.",
+                )
+            }
+        }
+    }
     fun etiquetaTecnico(identificador: String): String =
         usuarios.value.firstOrNull {
             it.perfil == Perfil.TECNICO &&
@@ -172,6 +187,7 @@ class OrdenesViewModel(
             _uiState.value.datosCrear,
             clientesActivos.map { it.correo },
             tecnicosActivos.map { it.correo },
+            listOfNotNull(_uiState.value.datosCrear.equipoTrabajoId),
         ) else ErroresCrearOt()
 
     fun erroresInforme(id: String, diagnostico: String, actividad: String): ErroresInforme =
@@ -188,6 +204,11 @@ class OrdenesViewModel(
 
     fun cambiarCliente(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(clienteCorreo = valor)) }
     fun cambiarTecnico(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(tecnicoCorreo = valor)) }
+    fun cambiarEquipoTrabajo(id: Long, nombre: String, tecnicos: List<String>) {
+        _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(
+            equipoTrabajoId = id, equipoTrabajoNombre = nombre, tecnicosEquipo = tecnicos,
+        ))
+    }
     fun cambiarLocal(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(local = valor)) }
     fun cambiarUbicacionLocal(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(ubicacionLocal = valor)) }
     fun cambiarEquipo(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(equipo = valor)) }
@@ -214,6 +235,9 @@ class OrdenesViewModel(
                     it.perfil == Perfil.TECNICO &&
                         (it.correo.equals(orden.tecnico, ignoreCase = true) || it.nombre.equals(orden.tecnico, ignoreCase = true))
                 }?.correo.orEmpty(),
+                equipoTrabajoId = orden.equipoTrabajoId,
+                equipoTrabajoNombre = orden.equipoTrabajoNombre,
+                tecnicosEquipo = orden.tecnicosEquipo,
             ),
             mostrarErroresCrear = false,
         )
@@ -222,10 +246,9 @@ class OrdenesViewModel(
     private suspend fun actualizarOtInterno(id: String): Boolean {
         _uiState.value = _uiState.value.copy(mostrarErroresCrear = true)
         val datos = _uiState.value.datosCrear
-        if (ValidadorOt.crear(datos, clientesActivos.map { it.correo }, tecnicosActivos.map { it.correo }).hayErrores) return false
+        if (ValidadorOt.crear(datos, clientesActivos.map { it.correo }, tecnicosActivos.map { it.correo }, listOfNotNull(datos.equipoTrabajoId)).hayErrores) return false
         val tipo = datos.tipo ?: return false
         val prioridad = datos.prioridad ?: return false
-        val tecnico = tecnicosActivos.firstOrNull { it.correo == datos.tecnicoCorreo } ?: return false
         val actual = ordenes.value.firstOrNull { it.id == id } ?: return false
         val token = sesion.token.value
         val actualizado = if (ordenesRemotas != null && !token.isNullOrBlank()) {
@@ -240,15 +263,20 @@ class OrdenesViewModel(
                     tipo = tipo,
                     prioridad = prioridad,
                     clienteCorreo = datos.clienteCorreo,
-                    tecnico = tecnico.correo,
+                    tecnico = datos.equipoTrabajoNombre,
+                    equipoTrabajoId = datos.equipoTrabajoId,
+                    equipoTrabajoNombre = datos.equipoTrabajoNombre,
+                    tecnicosEquipo = datos.tecnicosEquipo,
                 ),
-                tecnico.correo,
+                null,
+                datos.equipoTrabajoId,
             )
             repository.guardarDesdeServidor(respuesta.aDominio())
         } else {
             repository.actualizarDatos(
                 id, datos.local, datos.ubicacionLocal, datos.equipo, datos.descripcion,
-                "${datos.fecha} ${datos.hora}", tipo, prioridad, datos.clienteCorreo, tecnico.nombre,
+                "${datos.fecha} ${datos.hora}", tipo, prioridad, datos.clienteCorreo, datos.equipoTrabajoNombre,
+                datos.equipoTrabajoId, datos.equipoTrabajoNombre, datos.tecnicosEquipo,
             )
         }
         if (actualizado) {
@@ -260,23 +288,23 @@ class OrdenesViewModel(
     private suspend fun crearInterno(): String? {
         _uiState.value = _uiState.value.copy(mostrarErroresCrear = true, errorGuardarCrear = false)
         val datos = _uiState.value.datosCrear
-        if (ValidadorOt.crear(datos, clientesActivos.map { it.correo }, tecnicosActivos.map { it.correo }).hayErrores) return null
+        if (ValidadorOt.crear(datos, clientesActivos.map { it.correo }, tecnicosActivos.map { it.correo }, listOfNotNull(datos.equipoTrabajoId)).hayErrores) return null
         val tipo = datos.tipo ?: return null
         val prioridad = datos.prioridad ?: return null
-        val tecnico = tecnicosActivos.firstOrNull { it.correo == datos.tecnicoCorreo } ?: return null
         val token = sesion.token.value
         val id = if (ordenesRemotas != null) {
             if (token.isNullOrBlank()) return null
             val creada = ordenesRemotas.crear(
                 token, datos.clienteCorreo, datos.local, datos.equipo, datos.descripcion,
-                "${datos.fecha} ${datos.hora}", datos.ubicacionLocal, tipo, prioridad, tecnico.correo,
+                "${datos.fecha} ${datos.hora}", datos.ubicacionLocal, tipo, prioridad, null, datos.equipoTrabajoId,
             )
             if (!repository.guardarDesdeServidor(creada.aDominio())) return null
             creada.codigoOt
         } else {
             repository.crear(
                 datos.local, datos.ubicacionLocal, datos.equipo, datos.descripcion,
-                "${datos.fecha} ${datos.hora}", tipo, prioridad, datos.clienteCorreo, tecnico.nombre,
+                "${datos.fecha} ${datos.hora}", tipo, prioridad, datos.clienteCorreo, datos.equipoTrabajoNombre,
+                datos.equipoTrabajoId, datos.equipoTrabajoNombre, datos.tecnicosEquipo,
             )
         }
         if (id != null) {
@@ -317,7 +345,8 @@ class OrdenesViewModel(
         } else if (orden.estado != EstadoOt.ACEPTADA) {
             throw IllegalStateException("La OT no está asignada para iniciar")
         }
-        if (!repository.iniciarVisita(id, ubicacion)) throw IllegalStateException("No se pudo guardar el check-in local")
+        val autor = usuario?.correo.orEmpty()
+        if (!repository.iniciarVisita(id, ubicacion, autor)) throw IllegalStateException("No se pudo guardar el check-in local")
         var pendienteSync = false
         if (ordenesRemotas != null) {
             if (sincronizadorOffline?.hayInternetValidado() == false) {
@@ -397,7 +426,7 @@ class OrdenesViewModel(
             return false
         }
         val token = sesion.token.value ?: throw IllegalStateException("Sesión vencida")
-        val guardadoLocal = repository.enviarInforme(id, diagnostico, actividad, materiales)
+        val guardadoLocal = repository.enviarInforme(id, diagnostico, actividad, materiales, usuario?.correo.orEmpty())
         if (!guardadoLocal) return false
         var pendienteSync = false
         if (ordenesRemotas != null) try {

@@ -40,6 +40,7 @@ import java.util.Calendar
 import java.util.Locale
 import com.proyecto.acis.ui.OrdenesViewModel
 import com.proyecto.acis.ui.ClimaViewModel
+import com.proyecto.acis.ui.EquipoTrabajoViewModel
 import com.proyecto.acis.ui.components.*
 
 /**
@@ -51,6 +52,7 @@ internal fun EditarOrden(
     orden: OrdenTrabajo,
     viewModel: OrdenesViewModel,
     climaViewModel: ClimaViewModel,
+    equiposViewModel: EquipoTrabajoViewModel,
     onVolver: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -84,11 +86,11 @@ internal fun EditarOrden(
         ) {
             item { Text("Editar Orden de Trabajo (${orden.id})", style = MaterialTheme.typography.headlineSmall) }
             item { SelectorCliente(viewModel) }
-            item { SelectorTecnico(viewModel) }
+            item { SelectorEquipoTrabajo(viewModel, equiposViewModel) }
             item { CampoFormulario(datos.local, viewModel::cambiarLocal, "Local", errores.local) }
             item { CampoFormulario(datos.ubicacionLocal, viewModel::cambiarUbicacionLocal,
                 "Comuna o localidad (para pronóstico)", errores.ubicacionLocal) }
-            item { CampoFormulario(datos.equipo, viewModel::cambiarEquipo, "Equipo", errores.equipo) }
+            item { CampoFormulario(datos.equipo, viewModel::cambiarEquipo, "Activo de climatización", errores.equipo) }
             item { CampoFormulario(datos.descripcion, viewModel::cambiarDescripcion,
                 "Descripción del trabajo", errores.descripcion, minLines = 3) }
             item { Text("Tipo de trabajo", style = MaterialTheme.typography.titleMedium) }

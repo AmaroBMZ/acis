@@ -182,7 +182,11 @@ internal fun DetalleOrden(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CampoDetalle("Local", orden.local)
                     CampoDetalle("Cliente", orden.clienteCorreo.ifBlank { "Pendiente de asignación" })
-                    CampoDetalle("Equipo", orden.equipo)
+                    CampoDetalle("Activo de climatización", orden.equipo)
+                    if (orden.equipoTrabajoNombre.isNotBlank()) {
+                        CampoDetalle("Equipo de trabajo", orden.equipoTrabajoNombre)
+                        CampoDetalle("Integrantes", orden.tecnicosEquipo.joinToString(", ") { viewModel.etiquetaTecnico(it) })
+                    }
                     CampoDetalle("Tipo de trabajo", orden.tipo.etiqueta)
                     PrioridadBadge(orden.prioridad)
                     CampoDetalle("Fecha programada", orden.fechaProgramada)
@@ -192,8 +196,10 @@ internal fun DetalleOrden(
                     CampoDetalle("Trabajo solicitado", orden.descripcion)
                     if (orden.tecnico.isNotBlank()) CampoDetalle("Técnico", viewModel.etiquetaTecnico(orden.tecnico))
                     if (orden.checkIn.isNotBlank()) CampoDetalle("Check-in", orden.checkIn)
+                    if (orden.checkInPor.isNotBlank()) CampoDetalle("Check-in registrado por", viewModel.etiquetaTecnico(orden.checkInPor))
                     if (orden.ubicacionCheckIn.isNotBlank()) CampoDetalle("Ubicación del check-in", orden.ubicacionCheckIn)
                     if (orden.checkOut.isNotBlank()) CampoDetalle("Check-out", orden.checkOut)
+                    if (orden.finalizadaPor.isNotBlank()) CampoDetalle("Informe finalizado por", viewModel.etiquetaTecnico(orden.finalizadaPor))
                     if (orden.diagnostico.isNotBlank()) CampoDetalle("Diagnóstico", orden.diagnostico)
                     if (orden.actividad.isNotBlank()) CampoDetalle("Actividad", orden.actividad)
                     if (orden.materiales.isNotBlank()) CampoDetalle("Materiales", orden.materiales)

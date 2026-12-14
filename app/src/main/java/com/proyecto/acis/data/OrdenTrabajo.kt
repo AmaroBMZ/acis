@@ -77,4 +77,9 @@ data class OrdenTrabajo(
     val clienteCorreo: String = "",
     // Comuna/localidad del servicio para consultar el pronóstico antes de programar la visita.
     val ubicacionLocal: String = "",
+    val equipoTrabajoId: Long? = null,
+    val equipoTrabajoNombre: String = "",
+    val tecnicosEquipo: List<String> = emptyList(),
+    val checkInPor: String = "",
+    val finalizadaPor: String = "",
 )

@@ -22,6 +22,9 @@ data class DatosCrearOt(
     val clienteCorreo: String = CuentasPrueba.CLIENTE,
     val tecnicoCorreo: String = "tecnico@acis.cl",
     val ubicacionLocal: String = "",
+    val equipoTrabajoId: Long? = null,
+    val equipoTrabajoNombre: String = "",
+    val tecnicosEquipo: List<String> = emptyList(),
 )
 
 /**
@@ -38,10 +41,11 @@ data class ErroresCrearOt(
     val clienteCorreo: String? = null,
     val tecnicoCorreo: String? = null,
     val ubicacionLocal: String? = null,
+    val equipoTrabajoId: String? = null,
 ) {
     // Retorna true si al menos un campo tiene un mensaje de error
     val hayErrores: Boolean
-        get() = listOf(local, equipo, descripcion, tipo, prioridad, fecha, hora, clienteCorreo, tecnicoCorreo, ubicacionLocal).any { it != null }
+        get() = listOf(local, equipo, descripcion, tipo, prioridad, fecha, hora, clienteCorreo, tecnicoCorreo, ubicacionLocal, equipoTrabajoId).any { it != null }
 }
 
 /**
@@ -65,6 +69,7 @@ object ValidadorOt {
         datos: DatosCrearOt,
         clientes: List<String> = CuentasPrueba.usuarios.filter { it.perfil == Perfil.CLIENTE }.map { it.correo },
         tecnicos: List<String> = CuentasPrueba.usuarios.filter { it.perfil == Perfil.TECNICO }.map { it.correo },
+        equipos: List<Long>? = null,
     ) = ErroresCrearOt(
         local = if (datos.local.isBlank()) "Ingresa el local" else null,
         equipo = if (datos.equipo.isBlank()) "Ingresa el equipo" else null,
@@ -74,7 +79,8 @@ object ValidadorOt {
         fecha = if (!fechaValida(datos.fecha)) "Selecciona una fecha válida (dd/MM/yyyy)" else null,
         hora = if (!Regex("([01][0-9]|2[0-3]):[0-5][0-9]").matches(datos.hora)) "Selecciona una hora válida (HH:mm)" else null,
         clienteCorreo = if (datos.clienteCorreo !in clientes) "Selecciona un cliente activo" else null,
-        tecnicoCorreo = if (datos.tecnicoCorreo !in tecnicos) "Selecciona un técnico activo" else null,
+        tecnicoCorreo = if (equipos == null && datos.tecnicoCorreo !in tecnicos) "Selecciona un técnico activo" else null,
+        equipoTrabajoId = if (equipos != null && datos.equipoTrabajoId !in equipos) "Selecciona un equipo de trabajo" else null,
         ubicacionLocal = if (datos.ubicacionLocal.isBlank()) "Ingresa la comuna o localidad del servicio" else null,
     )
 

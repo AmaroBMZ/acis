@@ -39,6 +39,7 @@ import com.proyecto.acis.data.Perfil
 import com.proyecto.acis.data.PrioridadOt
 import kotlinx.coroutines.launch
 import com.proyecto.acis.ui.OrdenesViewModel
+import com.proyecto.acis.ui.EquipoTrabajoViewModel
 
 @Composable
 // Respaldo cuando el ID no existe o la cuenta no puede consultar esa orden.
@@ -77,6 +78,24 @@ internal fun SelectorTecnico(viewModel: OrdenesViewModel) {
         error = viewModel.erroresCrear.tecnicoCorreo,
         alSeleccionar = viewModel::cambiarTecnico,
     )
+}
+
+@Composable
+internal fun SelectorEquipoTrabajo(viewModel: OrdenesViewModel, equiposViewModel: EquipoTrabajoViewModel) {
+    val datos by viewModel.uiState.collectAsState()
+    val state by equiposViewModel.state.collectAsState()
+    val equipo = state.equipos.firstOrNull { it.id == datos.datosCrear.equipoTrabajoId }
+    SelectorUsuario(
+        titulo = "Equipo de técnicos",
+        seleccionado = equipo?.let { "${it.nombre} · ${it.tecnicoCorreos.size} integrantes" }
+            ?: datos.datosCrear.equipoTrabajoNombre.takeIf { it.isNotBlank() },
+        opciones = state.equipos.map { it.id.toString() to "${it.nombre} · ${it.tecnicoCorreos.size} integrantes" },
+        error = viewModel.erroresCrear.equipoTrabajoId,
+        alSeleccionar = { id -> state.equipos.firstOrNull { it.id.toString() == id }?.let {
+            viewModel.cambiarEquipoTrabajo(it.id, it.nombre, it.tecnicoCorreos)
+        } },
+    )
+    if (state.equipos.isEmpty()) Text("Crea primero un equipo de técnicos.", color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

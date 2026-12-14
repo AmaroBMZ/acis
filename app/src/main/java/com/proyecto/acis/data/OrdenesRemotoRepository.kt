@@ -33,14 +33,15 @@ class OrdenesRemotoRepository(
         ubicacionLocal: String,
         tipo: TipoOt,
         prioridad: PrioridadOt,
-        tecnicoCorreo: String,
+        tecnicoCorreo: String? = null,
+        equipoTrabajoId: Long? = null,
     ): OrdenApiDto = api.crear(
         bearer(token),
         OrdenRequestApi(clienteCorreo, local, equipo, descripcion, fechaProgramada, ubicacionLocal,
-            tipo.name, prioridad.name, tecnicoCorreo),
+            tipo.name, prioridad.name, tecnicoCorreo, equipoTrabajoId),
     )
 
-    suspend fun actualizar(token: String, orden: OrdenTrabajo, tecnicoCorreo: String): OrdenApiDto =
+    suspend fun actualizar(token: String, orden: OrdenTrabajo, tecnicoCorreo: String?, equipoTrabajoId: Long? = null): OrdenApiDto =
         api.actualizar(
             bearer(token),
             orden.id,
@@ -54,6 +55,7 @@ class OrdenesRemotoRepository(
                 tipo = orden.tipo.name,
                 prioridad = orden.prioridad.name,
                 tecnicoAsignado = tecnicoCorreo,
+                equipoTrabajoId = equipoTrabajoId,
             ),
         )
 

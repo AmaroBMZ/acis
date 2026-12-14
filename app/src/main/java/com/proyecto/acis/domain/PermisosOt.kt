@@ -9,7 +9,8 @@ object PermisosOt {
         if (usuario == null || !usuario.activo) return false
         return when (usuario.perfil) {
         Perfil.PLANIFICADOR -> true
-        Perfil.TECNICO -> orden.tecnico.equals(usuario.correo, ignoreCase = true) ||
+        Perfil.TECNICO -> orden.tecnicosEquipo.any { it.equals(usuario.correo, ignoreCase = true) } ||
+            orden.tecnico.equals(usuario.correo, ignoreCase = true) ||
             orden.tecnico.equals(usuario.nombre, ignoreCase = true)
         Perfil.CLIENTE -> orden.clienteCorreo == usuario.correo
         Perfil.ADMINISTRADOR -> false

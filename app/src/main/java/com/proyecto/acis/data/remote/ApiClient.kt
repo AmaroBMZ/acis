@@ -15,4 +15,5 @@ object ApiClient {
     val auth: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
     val ordenes: OrdenesApi by lazy { retrofit.create(OrdenesApi::class.java) }
     val intervenciones: IntervencionesApi by lazy { retrofit.create(IntervencionesApi::class.java) }
+    val equipos: EquiposTrabajoApi by lazy { retrofit.create(EquiposTrabajoApi::class.java) }
 }

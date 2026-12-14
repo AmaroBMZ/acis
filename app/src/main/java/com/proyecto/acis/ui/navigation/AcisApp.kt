@@ -51,7 +51,7 @@ import com.proyecto.acis.ui.components.OrdenNoDisponible
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuariosViewModel: com.proyecto.acis.ui.UsuariosViewModel, climaViewModel: com.proyecto.acis.ui.ClimaViewModel, modifier: Modifier = Modifier) {
+fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuariosViewModel: com.proyecto.acis.ui.UsuariosViewModel, climaViewModel: com.proyecto.acis.ui.ClimaViewModel, equiposViewModel: com.proyecto.acis.ui.EquipoTrabajoViewModel, modifier: Modifier = Modifier) {
     val usuario by sesionViewModel.usuario.collectAsState()
     val restaurandoSesion by sesionViewModel.restaurando.collectAsState()
     var confirmarSalida by androidx.compose.runtime.saveable.rememberSaveable(usuario?.correo) { androidx.compose.runtime.mutableStateOf(false) }
@@ -71,7 +71,7 @@ fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuar
         key(usuario?.correo) { com.proyecto.acis.ui.screens.usuarios.UsuariosScreen(usuariosViewModel, sesionViewModel, salir, modifier) }
     } else {
         // Cambiar de cuenta descarta el navegador y los estados de la sesión anterior.
-        key(usuario?.correo) { AplicacionAutenticada(viewModel, sesionViewModel, climaViewModel, salir, modifier) }
+        key(usuario?.correo) { AplicacionAutenticada(viewModel, sesionViewModel, climaViewModel, equiposViewModel, salir, modifier) }
     }
     // Cancelar o tocar fuera conserva la sesión y sus borradores; solo confirmar los descarta.
     if (usuario != null && confirmarSalida) {
@@ -97,7 +97,7 @@ fun AcisApp(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, usuar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 // Organiza barra superior, navegación y acciones de la sesión activa.
-private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, climaViewModel: com.proyecto.acis.ui.ClimaViewModel, onSalir: () -> Unit, modifier: Modifier) {
+private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: SesionViewModel, climaViewModel: com.proyecto.acis.ui.ClimaViewModel, equiposViewModel: com.proyecto.acis.ui.EquipoTrabajoViewModel, onSalir: () -> Unit, modifier: Modifier) {
     val navController = rememberNavController()
     // collectAsState convierte el StateFlow en estado Compose: una nueva lista actualiza la UI.
     val ordenes by viewModel.ordenes.collectAsState()
@@ -142,7 +142,7 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
         },
         floatingActionButton = {
             // Botón flotante (+) para crear nueva OT (visible para Planificador en la lista)
-            if (rutaActual == RutasAcis.ORDENES && perfil == Perfil.PLANIFICADOR && seccion != 2) {
+            if (rutaActual == RutasAcis.ORDENES && perfil == Perfil.PLANIFICADOR && seccion != 2 && seccion != 3) {
                 FloatingActionButton(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -163,8 +163,8 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
         bottomBar = {
             if (rutaActual != RutasAcis.CREAR && rutaActual != RutasAcis.EDITAR) {
                 val etiquetas = when (perfil) {
-                    Perfil.PLANIFICADOR -> listOf("Inicio", "Órdenes", "Perfil")
-                    Perfil.TECNICO -> listOf("Jornada", "Historial", "Perfil")
+                    Perfil.PLANIFICADOR -> listOf("Inicio", "Órdenes", "Equipo", "Perfil")
+                    Perfil.TECNICO -> listOf("Jornada", "Historial", "Equipo", "Perfil")
                     Perfil.CLIENTE -> listOf("Inicio", "Servicios", "Perfil")
                     Perfil.ADMINISTRADOR -> emptyList()
                 }
@@ -182,7 +182,7 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
                                     }
                                 }
                             },
-                            icon = { Text(when (indice) { 0 -> "⌂"; 1 -> "▤"; else -> "●" }, fontSize = 20.sp) },
+                            icon = { Text(when (indice) { 0 -> "⌂"; 1 -> "▤"; 2 -> if (perfil == Perfil.PLANIFICADOR || perfil == Perfil.TECNICO) "👥" else "●"; else -> "●" }, fontSize = 20.sp) },
                             label = { Text(etiqueta) },
                         )
                     }
@@ -209,13 +209,17 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
                 // Pantalla principal adaptada con la distribución del prototipo
                 composable(RutasAcis.ORDENES) {
                         val ordenesVisibles = viewModel.ordenesParaPerfil(ordenes, perfil)
+                        val tieneEquipo = perfil == Perfil.PLANIFICADOR || perfil == Perfil.TECNICO
+                        val seccionPerfil = if (tieneEquipo) 3 else 2
                         val ordenesSeccion = when {
-                            seccion == 2 -> emptyList()
+                            tieneEquipo && seccion == 2 -> emptyList()
+                            seccion == seccionPerfil -> emptyList()
                             perfil == Perfil.TECNICO && seccion == 1 -> ordenesVisibles.filter { it.estado == com.proyecto.acis.data.EstadoOt.CERRADA }
                             perfil == Perfil.TECNICO -> ordenesVisibles.filter { it.estado != com.proyecto.acis.data.EstadoOt.CERRADA }
                             else -> ordenesVisibles
                         }
-                        if (seccion == 2) PerfilLocal(viewModel.usuario?.nombre.orEmpty(), viewModel.usuario?.correo.orEmpty(), perfil, sesionViewModel)
+                        if (tieneEquipo && seccion == 2) EquipoTrabajoScreen(equiposViewModel, viewModel)
+                        else if (seccion == seccionPerfil) PerfilLocal(viewModel.usuario?.nombre.orEmpty(), viewModel.usuario?.correo.orEmpty(), perfil, sesionViewModel)
                         else ListaOrdenesAdaptada(
                             todasOrdenes = ordenesSeccion,
                             perfil = perfil,
@@ -228,6 +232,7 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
                     CrearOrden(
                         viewModel = viewModel,
                         climaViewModel = climaViewModel,
+                        equiposViewModel = equiposViewModel,
                         onCrear = {
                             viewModel.crear { id ->
                                 if (id != null) {
@@ -250,6 +255,7 @@ private fun AplicacionAutenticada(viewModel: OrdenesViewModel, sesionViewModel: 
                             orden = orden,
                             viewModel = viewModel,
                             climaViewModel = climaViewModel,
+                            equiposViewModel = equiposViewModel,
                             onVolver = { navController.popBackStack() },
                         )
                     } else OrdenNoDisponible { navController.popBackStack() }

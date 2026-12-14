@@ -49,6 +49,9 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         prioridad: PrioridadOt,
         clienteCorreo: String,
         tecnico: String,
+        equipoTrabajoId: Long? = null,
+        equipoTrabajoNombre: String = "",
+        tecnicosEquipo: List<String> = emptyList(),
     ): String? {
         if (listOf(local, equipo, descripcion, fecha).any { it.isBlank() }) return null
         if (tipo == TipoOt.SIN_ESPECIFICAR || prioridad == PrioridadOt.SIN_ESPECIFICAR) return null
@@ -64,9 +67,13 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
             fechaProgramada = fecha.trim(),
             tipo = tipo,
             prioridad = prioridad,
+            estado = if (equipoTrabajoId != null) EstadoOt.ASIGNADA else EstadoOt.CREADA,
             tecnico = tecnico,
             ultimaActualizacion = siguienteMarca(),
             clienteCorreo = clienteCorreo,
+            equipoTrabajoId = equipoTrabajoId,
+            equipoTrabajoNombre = equipoTrabajoNombre,
+            tecnicosEquipo = tecnicosEquipo,
         )
         // Primero persiste; solo publica la nueva lista si SQLite confirma la inserción.
         if (!database.insertar(nueva)) return null
@@ -86,6 +93,9 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         prioridad: PrioridadOt,
         clienteCorreo: String,
         tecnico: String,
+        equipoTrabajoId: Long? = null,
+        equipoTrabajoNombre: String = "",
+        tecnicosEquipo: List<String> = emptyList(),
     ): Boolean {
         val actual = _ordenes.value.firstOrNull { it.id == id } ?: return false
         // copy crea otra instancia inmutable con los campos modificados.
@@ -100,6 +110,9 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
             ultimaActualizacion = siguienteMarca(),
             clienteCorreo = clienteCorreo,
             tecnico = tecnico,
+            equipoTrabajoId = equipoTrabajoId,
+            equipoTrabajoNombre = equipoTrabajoNombre,
+            tecnicosEquipo = tecnicosEquipo,
         )
         if (!database.actualizar(nueva, actual.estado)) return false
         _ordenes.value = _ordenes.value.map { if (it.id == id) nueva else it }
@@ -117,8 +130,8 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
             cambiar(id, EstadoOt.ASIGNADA) { it.copy(estado = EstadoOt.ACEPTADA) }
 
     // Inicia la visita técnica, registra la fecha/hora de check-in y guarda la ubicación
-    private fun iniciarVisitaInterno(id: String, ubicacion: String?): Boolean = cambiar(id, EstadoOt.ACEPTADA) {
-        it.copy(estado = EstadoOt.EN_VISITA, checkIn = ahora(), ubicacionCheckIn = ubicacion.orEmpty())
+    private fun iniciarVisitaInterno(id: String, ubicacion: String?, actor: String): Boolean = cambiar(id, EstadoOt.ACEPTADA) {
+        it.copy(estado = EstadoOt.EN_VISITA, checkIn = ahora(), ubicacionCheckIn = ubicacion.orEmpty(), checkInPor = actor)
     }
 
     // Guarda borrador local del trabajo realizado durante la visita
@@ -140,7 +153,7 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
     }
 
     // Finaliza la visita técnica y registra la fecha/hora de check-out
-    private fun enviarInformeInterno(id: String, diagnostico: String, actividad: String, materiales: String): Boolean {
+    private fun enviarInformeInterno(id: String, diagnostico: String, actividad: String, materiales: String, actor: String): Boolean {
         if (diagnostico.isBlank() || actividad.isBlank()) return false
         return cambiar(id, EstadoOt.EN_VISITA) {
             it.copy(
@@ -149,6 +162,7 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
                 actividad = actividad.trim(),
                 materiales = materiales.trim(),
                 checkOut = ahora(),
+                finalizadaPor = actor,
             )
         }
     }
@@ -433,13 +447,13 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         guardado
     }
     suspend fun autenticar(correo: String, clave: String) = enIo { autenticarInterno(correo, clave) }
-    suspend fun crear(local: String, ubicacionLocal: String, equipo: String, descripcion: String, fecha: String, tipo: TipoOt, prioridad: PrioridadOt, clienteCorreo: String, tecnico: String) =
-        enIo { crearInterno(local, ubicacionLocal, equipo, descripcion, fecha, tipo, prioridad, clienteCorreo, tecnico) }
-    suspend fun actualizarDatos(id: String, local: String, ubicacionLocal: String, equipo: String, descripcion: String, fecha: String, tipo: TipoOt, prioridad: PrioridadOt, clienteCorreo: String, tecnico: String) =
-        enIo { actualizarDatosInterno(id, local, ubicacionLocal, equipo, descripcion, fecha, tipo, prioridad, clienteCorreo, tecnico) }
+    suspend fun crear(local: String, ubicacionLocal: String, equipo: String, descripcion: String, fecha: String, tipo: TipoOt, prioridad: PrioridadOt, clienteCorreo: String, tecnico: String, equipoTrabajoId: Long? = null, equipoTrabajoNombre: String = "", tecnicosEquipo: List<String> = emptyList()) =
+        enIo { crearInterno(local, ubicacionLocal, equipo, descripcion, fecha, tipo, prioridad, clienteCorreo, tecnico, equipoTrabajoId, equipoTrabajoNombre, tecnicosEquipo) }
+    suspend fun actualizarDatos(id: String, local: String, ubicacionLocal: String, equipo: String, descripcion: String, fecha: String, tipo: TipoOt, prioridad: PrioridadOt, clienteCorreo: String, tecnico: String, equipoTrabajoId: Long? = null, equipoTrabajoNombre: String = "", tecnicosEquipo: List<String> = emptyList()) =
+        enIo { actualizarDatosInterno(id, local, ubicacionLocal, equipo, descripcion, fecha, tipo, prioridad, clienteCorreo, tecnico, equipoTrabajoId, equipoTrabajoNombre, tecnicosEquipo) }
     suspend fun asignar(id: String, tecnico: String) = enIo { asignarInterno(id, tecnico) }
     suspend fun aceptar(id: String) = enIo { aceptarInterno(id) }
-    suspend fun iniciarVisita(id: String, ubicacion: String?) = enIo { iniciarVisitaInterno(id, ubicacion) }
+    suspend fun iniciarVisita(id: String, ubicacion: String?, actor: String = "") = enIo { iniciarVisitaInterno(id, ubicacion, actor) }
     suspend fun guardarBorrador(id: String, diagnostico: String, actividad: String, materiales: String) =
         enIo { guardarBorradorInterno(id, diagnostico, actividad, materiales) }
     suspend fun guardarFoto(id: String, nombre: String) = enIo { guardarFotoInterno(id, nombre) }
@@ -448,8 +462,8 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
     suspend fun archivoFoto(nombre: String): File? = enIo {
         if (nombre != File(nombre).name) null else File(fotos, nombre).takeIf { it.isFile && it.length() > 0L }
     }
-    suspend fun enviarInforme(id: String, diagnostico: String, actividad: String, materiales: String) =
-        enIo { enviarInformeInterno(id, diagnostico, actividad, materiales) }
+    suspend fun enviarInforme(id: String, diagnostico: String, actividad: String, materiales: String, actor: String = "") =
+        enIo { enviarInformeInterno(id, diagnostico, actividad, materiales, actor) }
     suspend fun observar(id: String, observacion: String) = enIo { observarInterno(id, observacion) }
     suspend fun responderObservacion(id: String, respuesta: String) = enIo { responderObservacionInterno(id, respuesta) }
     suspend fun aprobar(id: String) = enIo { aprobarInterno(id) }
