@@ -32,10 +32,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,8 @@ import com.proyecto.acis.data.Perfil
 import com.proyecto.acis.data.PrioridadOt
 import com.proyecto.acis.ui.OrdenesViewModel
 import com.proyecto.acis.ui.components.*
+import com.proyecto.acis.domain.MedidorSla
+import kotlinx.coroutines.delay
 
 /**
  * Vista principal inspirada en la distribución de la captura de pantalla:
@@ -69,10 +73,25 @@ internal fun ListaOrdenesAdaptada(
     // Los filtros se conservan al recrear la pantalla; se aplican sobre las órdenes ya autorizadas.
     var busqueda by rememberSaveable { mutableStateOf("") }
     var estadoFiltro by rememberSaveable { mutableStateOf<String?>(null) }
+    var ahoraMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            ahoraMillis = System.currentTimeMillis()
+            delay(30_000)
+        }
+    }
     val ordenes = todasOrdenes.filter {
         (estadoFiltro == null || it.estado.name == estadoFiltro) &&
             "${it.id} ${it.local} ${it.equipo}".contains(busqueda.trim(), ignoreCase = true)
     }
+    val avisosPlazo = todasOrdenes.mapNotNull { orden ->
+        if (orden.checkIn.isNotBlank() || orden.estado !in setOf(EstadoOt.CREADA, EstadoOt.ASIGNADA, EstadoOt.ACEPTADA)) {
+            return@mapNotNull null
+        }
+        val plazo = MedidorSla.plazoMillis(orden.fechaProgramada) ?: return@mapNotNull null
+        val restante = plazo - ahoraMillis
+        if (restante in 1L..60 * 60 * 1000L) orden to restante else null
+    }.sortedBy { it.second }
     // El ViewModel entrega la lista por última modificación; esta tarjeta usa la primera coincidencia.
     val ordenReciente = ordenes.firstOrNull()
 
@@ -136,6 +155,20 @@ internal fun ListaOrdenesAdaptada(
             }
             Text("${ordenes.size} órdenes · ${if (perfil == Perfil.TECNICO) "Tu jornada" else "Ordenadas por actividad"}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(avisosPlazo, key = { "aviso-${it.first.id}" }) { (ordenAviso, restante) ->
+            val minutos = ((restante + 59_999) / 60_000).toInt()
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onSeleccionar(ordenAviso.id) },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("⚠️ Se acerca el plazo programado", fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text("${ordenAviso.id} · ${ordenAviso.local}: vence en $minutos min. Toca para abrir la orden.",
+                        color = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
         }
         if (ordenReciente != null) item {
             Card(

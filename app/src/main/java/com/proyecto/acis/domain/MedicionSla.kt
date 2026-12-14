@@ -15,6 +15,8 @@ data class MedicionSla(
 
 /** El plazo de la OT es la fecha/hora programada; cumplimiento se mide contra el check-in. */
 object MedidorSla {
+    fun plazoMillis(fechaProgramada: String): Long? = parsear(fechaProgramada)
+
     fun medir(orden: OrdenTrabajo, ahoraMillis: Long = System.currentTimeMillis()): MedicionSla {
         val plazo = parsear(orden.fechaProgramada)
             ?: return MedicionSla("Plazo no disponible", tiempoAtencion(orden))
