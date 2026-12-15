@@ -13,7 +13,7 @@ data class MedicionSla(
     val tiempoAtencion: String?,
 )
 
-/** El plazo de la OT es la fecha/hora programada; cumplimiento se mide contra el check-in. */
+/** Mide el cumplimiento contra la llegada. El tiempo de atención se calcula aparte entre check-in y check-out. */
 object MedidorSla {
     fun plazoMillis(fechaProgramada: String): Long? = parsear(fechaProgramada)
 
@@ -41,6 +41,7 @@ object MedidorSla {
 
     private fun parsear(valor: String): Long? {
         if (valor.isBlank()) return null
+        // La fecha programada del formulario carece de offset y se interpreta con la zona horaria del dispositivo.
         val formato = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT).apply { isLenient = false }
         parsearConFormato(formato, valor)?.let { return it }
 

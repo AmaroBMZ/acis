@@ -1,4 +1,5 @@
 package com.proyecto.acis.domain
+// Comprueba los umbrales de alerta meteorológica.
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

@@ -16,7 +16,7 @@ import com.proyecto.acis.ui.OrdenesViewModel
 import com.proyecto.acis.ui.ClimaViewModel
 import com.proyecto.acis.ui.SesionViewModel
 
-/** Punto de composición: construye dependencias una vez para el proceso, sin bibliotecas de DI. */
+/** Comparte la sesión, SQLite y la cola de sincronización entre los ViewModels del proceso. */
 class AcisApplication : Application() {
     private val repository by lazy { OrdenesRepository(this) }
     private val usuariosRepository by lazy { UsuariosRemotoRepository() }
@@ -27,10 +27,10 @@ class AcisApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // La cola escucha cambios de red y de sesión aunque el usuario salga de la pantalla de órdenes.
         sincronizador.iniciar()
     }
 
-    // La conexión compartida vive durante el proceso; ningún ViewModel la cierra por separado.
     val viewModelFactory = object : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val instancia = when (modelClass) {

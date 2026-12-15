@@ -1,4 +1,5 @@
 package com.proyecto.acis
+// Comprueba los permisos de cada perfil sobre las órdenes.
 
 import com.proyecto.acis.data.*
 import com.proyecto.acis.domain.PermisosOt

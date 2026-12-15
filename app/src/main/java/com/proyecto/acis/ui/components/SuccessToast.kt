@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.components
+// Muestra confirmaciones breves de operaciones completadas.
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn

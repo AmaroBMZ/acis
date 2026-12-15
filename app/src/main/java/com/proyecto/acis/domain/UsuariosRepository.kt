@@ -1,4 +1,5 @@
 package com.proyecto.acis.domain
+// Define las operaciones de consulta y administración de cuentas.
 
 import com.proyecto.acis.data.Perfil
 import com.proyecto.acis.data.Usuario

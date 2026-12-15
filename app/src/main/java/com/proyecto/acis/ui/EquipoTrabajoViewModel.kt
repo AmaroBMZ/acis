@@ -10,8 +10,11 @@ import com.proyecto.acis.session.SesionActual
 import com.proyecto.acis.session.SesionPersistidaStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import org.json.JSONObject
@@ -27,20 +30,42 @@ class EquipoTrabajoViewModel(
     private val repository: EquipoTrabajoRemotoRepository,
     private val sesion: SesionActual,
     private val sesionPersistida: SesionPersistidaStore,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EquipoTrabajoUiState())
     val state = _state.asStateFlow()
     private var token: String? = null
 
-    init { viewModelScope.launch { sesion.token.collect { token = it; if (!it.isNullOrBlank()) cargar() } } }
-
-    fun cargar() {
+    init {
+        viewModelScope.launch {
+            sesion.token.collectLatest { actual ->
+                val anterior = token
+                token = actual
+                val aviso = if (anterior != null && actual != null && sesion.usuario.value?.perfil != Perfil.PLANIFICADOR) {
+                    "El servidor reconoce esta sesión como ${sesion.usuario.value?.perfil?.etiqueta ?: "otro rol"}."
+                } else null
+                _state.value = EquipoTrabajoUiState(error = aviso)
+                if (!actual.isNullOrBlank()) {
+                    _state.value = EquipoTrabajoUiState(cargando = true, error = aviso)
+                    try {
+                        val equipos = repository.listar(actual)
+                        if (sesion.token.value == actual) _state.value = _state.value.copy(equipos = equipos, cargando = false)
+                    } catch (cancelada: CancellationException) {
+                        throw cancelada
+                    } catch (_: Exception) {
+                        if (sesion.token.value == actual) _state.value = EquipoTrabajoUiState(error = "No se pudieron cargar los equipos. Revisa la conexión.")
+                    }
+                }
+            }
+        }
+    }
+    fun cargar(limpiarError: Boolean = true) {
         val actual = token ?: return
         viewModelScope.launch {
-            _state.value = _state.value.copy(cargando = true, error = null)
+            _state.value = _state.value.copy(cargando = true, error = if (limpiarError) null else _state.value.error)
             runCatching { repository.listar(actual) }
-                .onSuccess { _state.value = _state.value.copy(equipos = it, cargando = false) }
-                .onFailure { _state.value = _state.value.copy(cargando = false, error = "No se pudieron cargar los equipos. Revisa la conexión.") }
+                .onSuccess { if (sesion.token.value == actual) _state.value = _state.value.copy(equipos = it, cargando = false) }
+                .onFailure { if (sesion.token.value == actual) _state.value = _state.value.copy(cargando = false, error = "No se pudieron cargar los equipos. Revisa la conexión.") }
         }
     }
 
@@ -85,7 +110,7 @@ class EquipoTrabajoViewModel(
         }
     }
 
-    /** Si el rol cacheado no coincide con el perfil del servidor, renueva token y reintenta una vez. */
+    /** Ante un 403 consulta el perfil vigente. Repite el guardado una sola vez si la cuenta sigue siendo planificadora. */
     private suspend fun guardarConSesionActualizada(
         tokenActual: String,
         id: Long?,
@@ -106,7 +131,7 @@ class EquipoTrabajoViewModel(
                 idRemoto = perfil.id,
                 rut = perfil.rut,
             )
-            withContext(Dispatchers.IO) { sesionPersistida.guardar(usuario, nuevoToken) }
+            withContext(ioDispatcher) { sesionPersistida.guardar(usuario, nuevoToken) }
             token = nuevoToken
             sesion.actualizar(usuario, nuevoToken)
             if (usuario.perfil != Perfil.PLANIFICADOR) {

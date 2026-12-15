@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.screens.ordenes
+// Muestra las órdenes disponibles y permite abrir su detalle.
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll

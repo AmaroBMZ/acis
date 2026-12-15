@@ -31,6 +31,7 @@ class SesionViewModelTest {
     private class FuenteSimulada : AutenticacionRepository {
         var fallaCarga = false
         var fallaAcceso = false
+        var errorAcceso: Exception? = null
         var resultado: SesionAutenticada? = null
         var llamadas = 0
         var solicitudesRecuperacion = 0
@@ -41,6 +42,7 @@ class SesionViewModelTest {
         override suspend fun autenticar(correo: String, clave: String): SesionAutenticada? {
             llamadas++
             espera?.await()
+            errorAcceso?.let { throw it }
             check(!fallaAcceso)
             return resultado
         }
@@ -157,5 +159,41 @@ class SesionViewModelTest {
         assertEquals(actualizado, sesion.usuario.value)
         assertEquals("jwt-renovado", sesion.token.value)
         assertTrue(vm.estado.value.perfilGuardado)
+    }
+
+    @Test fun validaRecuperacionYPerfilAntesDeEnviar() = runTest(dispatcher) {
+        val vm = SesionViewModel(fuente, sesion)
+        advanceUntilIdle()
+        vm.solicitarRecuperacion("  ")
+        advanceUntilIdle()
+        assertEquals(0, fuente.solicitudesRecuperacion)
+        assertNotNull(vm.estado.value.error)
+        vm.restablecerClave("", "corta")
+        advanceUntilIdle()
+        assertEquals(0, fuente.clavesRestablecidas)
+        vm.actualizarPerfil("Nombre", "correo", "", "")
+        advanceUntilIdle()
+        assertFalse(vm.estado.value.perfilGuardado)
+        assertNotNull(vm.estado.value.error)
+        sesion.actualizar(cuenta, "token")
+        vm.actualizarPerfil("Nombre", "correo", "", "")
+        advanceUntilIdle()
+        assertTrue(vm.estado.value.error!!.contains("actualizar"))
+    }
+
+    @Test fun erroresHttpYDeRedPermitenReintentar() = runTest(dispatcher) {
+        val vm = SesionViewModel(fuente, sesion)
+        advanceUntilIdle()
+        for (codigo in listOf(401, 404, 503, 500)) {
+            fuente.errorAcceso = retrofit2.HttpException(retrofit2.Response.error<Any>(codigo, okhttp3.ResponseBody.create(null, "error")))
+            vm.iniciarSesion("cliente", "clave")
+            advanceUntilIdle()
+            assertNotNull(vm.estado.value.error)
+            assertFalse(vm.estado.value.ocupado)
+        }
+        fuente.errorAcceso = java.io.IOException("sin red")
+        vm.iniciarSesion("cliente", "clave")
+        advanceUntilIdle()
+        assertTrue(vm.estado.value.error!!.contains("conectar"))
     }
 }

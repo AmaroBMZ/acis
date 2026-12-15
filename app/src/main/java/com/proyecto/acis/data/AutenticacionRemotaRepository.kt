@@ -1,4 +1,5 @@
 package com.proyecto.acis.data
+// Implementa la autenticación mediante el servicio de usuarios.
 
 import com.proyecto.acis.data.remote.ApiClient
 import com.proyecto.acis.data.remote.AuthApi

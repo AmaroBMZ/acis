@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.screens.usuarios
+// Presenta el formulario de registro y sus errores.
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState

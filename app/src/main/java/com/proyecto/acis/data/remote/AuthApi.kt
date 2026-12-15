@@ -1,4 +1,5 @@
 package com.proyecto.acis.data.remote
+// Declara los endpoints Retrofit de autenticación y cuentas.
 
 
 import retrofit2.http.Body

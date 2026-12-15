@@ -1,4 +1,5 @@
 package com.proyecto.acis.data
+// Describe las operaciones que esperan sincronización.
 
 /** Acción de terreno persistida para enviarla al backend cuando vuelva la conexión. */
 data class OperacionPendiente(
@@ -18,4 +19,4 @@ data class OperacionPendienteAtencion(
     val tipo: TipoOperacionSync,
 )
 
-enum class TipoOperacionSync { CHECK_IN, INFORME, FOTO }
+enum class TipoOperacionSync { ACEPTACION, CHECK_IN, INFORME, FOTO }

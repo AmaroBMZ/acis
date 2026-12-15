@@ -35,6 +35,7 @@ class SesionPersistidaStore(context: Context) {
         cipher.init(Cipher.ENCRYPT_MODE, obtenerClave())
         cipher.updateAAD(AAD)
         val cifrado = cipher.doFinal(datos.toString().toByteArray(StandardCharsets.UTF_8))
+        // El IV generado y el contenido cifrado deben guardarse juntos para poder recuperar la misma sesión.
         val guardado = preferences.edit()
             .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .putString(KEY_DATA, Base64.encodeToString(cifrado, Base64.NO_WRAP))
@@ -65,6 +66,7 @@ class SesionPersistidaStore(context: Context) {
                 token,
             )
         } catch (_: Exception) {
+            // Descarta una sesión ilegible para que el siguiente acceso solicite las credenciales de nuevo.
             borrar()
             null
         }

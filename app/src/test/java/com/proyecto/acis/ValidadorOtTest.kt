@@ -1,4 +1,5 @@
 package com.proyecto.acis
+// Verifica las reglas de validación de órdenes e informes.
 
 import com.proyecto.acis.data.*
 import com.proyecto.acis.domain.*

@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.theme
+// Define los colores utilizados por el tema de la aplicación.
 
 import androidx.compose.ui.graphics.Color
 

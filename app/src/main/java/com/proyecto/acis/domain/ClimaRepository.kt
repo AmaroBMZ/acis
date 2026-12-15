@@ -1,4 +1,5 @@
 package com.proyecto.acis.domain
+// Define la consulta del clima y las alertas del pronóstico.
 
 data class ClimaActual(val hora: String, val temperaturaCelsius: Double, val humedadRelativa: Int, val codigoWmo: Int)
 

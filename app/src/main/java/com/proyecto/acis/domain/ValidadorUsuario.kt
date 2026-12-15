@@ -1,4 +1,5 @@
 package com.proyecto.acis.domain
+// Valida los datos de registro y normaliza identificadores de cuenta.
 
 import java.util.Locale
 

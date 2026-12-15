@@ -1,4 +1,5 @@
 package com.proyecto.acis.domain
+// Centraliza las reglas para gestionar cuentas y proteger al administrador.
 
 import com.proyecto.acis.data.Perfil
 import com.proyecto.acis.data.Usuario

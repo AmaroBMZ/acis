@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui
+// Gestiona el acceso, la recuperación de clave y la edición del perfil.
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui
+// Coordina el registro y los permisos de administración de cuentas.
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

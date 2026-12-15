@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.navigation
+// Define los destinos de navegación de la aplicación.
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue

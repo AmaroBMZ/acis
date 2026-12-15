@@ -1,7 +1,9 @@
 package com.proyecto.acis.data
+// Consulta y modifica cuentas mediante el servicio remoto.
 
 import com.proyecto.acis.data.remote.ActualizarUsuarioRequest
 import com.proyecto.acis.data.remote.ApiClient
+import com.proyecto.acis.data.remote.AuthApi
 import com.proyecto.acis.data.remote.RegistroUsuarioRequest
 import com.proyecto.acis.data.remote.UsuarioApiDto
 import com.proyecto.acis.domain.ResultadoRegistro
@@ -11,12 +13,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import retrofit2.HttpException
 
 /** Administra cuentas directamente en auth-users; la lista se obtiene del servidor. */
-class UsuariosRemotoRepository : UsuariosRepository {
+class UsuariosRemotoRepository(private val api: AuthApi = ApiClient.auth) : UsuariosRepository {
     private val _usuarios = MutableStateFlow<List<Usuario>>(emptyList())
     override val usuarios = _usuarios.asStateFlow()
 
     override suspend fun cargar(token: String): Boolean {
-        actualizarLista(ApiClient.auth.usuarios(bearer(token)))
+        actualizarLista(api.usuarios(bearer(token)))
         return true
     }
 
@@ -29,7 +31,7 @@ class UsuariosRemotoRepository : UsuariosRepository {
         perfil: Perfil,
         clave: String,
     ): ResultadoRegistro = try {
-        val creado = ApiClient.auth.registrar(
+        val creado = api.registrar(
             bearer(token), RegistroUsuarioRequest(rut.trim(), nombre.trim(), correo.trim(), clave, perfil.name),
         )
         _usuarios.value = (_usuarios.value + creado.aDominio()).distinctBy { it.correo.lowercase() }
@@ -52,7 +54,7 @@ class UsuariosRemotoRepository : UsuariosRepository {
     ): Boolean {
         val actual = _usuarios.value.firstOrNull { it.correo.equals(correo, ignoreCase = true) } ?: return false
         val id = actual.idRemoto ?: return false
-        val actualizado = ApiClient.auth.actualizarUsuario(
+        val actualizado = api.actualizarUsuario(
             bearer(token), id,
             ActualizarUsuarioRequest(actual.rut, actual.nombre, actual.correo, perfil.name, activo),
         )

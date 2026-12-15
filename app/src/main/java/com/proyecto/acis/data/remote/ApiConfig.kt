@@ -1,4 +1,5 @@
 package com.proyecto.acis.data.remote
+// Concentra la configuración de la dirección del gateway.
 
 import com.proyecto.acis.BuildConfig
 

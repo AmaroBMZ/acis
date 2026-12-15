@@ -1,4 +1,5 @@
 package com.proyecto.acis
+// Comprueba la navegación y el acceso entre pantallas.
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule

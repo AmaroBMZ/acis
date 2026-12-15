@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.theme
+// Aplica el tema visual compartido de ACIS.
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

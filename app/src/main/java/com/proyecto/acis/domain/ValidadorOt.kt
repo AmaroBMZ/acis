@@ -1,4 +1,5 @@
 package com.proyecto.acis.domain
+// Valida los datos de una orden y de su informe de intervención.
 
 import com.proyecto.acis.data.PrioridadOt
 import com.proyecto.acis.data.TipoOt

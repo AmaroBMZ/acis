@@ -1,4 +1,5 @@
 package com.proyecto.acis
+// Verifica las operaciones de protección de contraseñas locales.
 
 import com.proyecto.acis.data.Claves
 import org.junit.Assert.*

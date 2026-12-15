@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.screens.usuarios
+// Presenta la administración de cuentas según el perfil.
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*

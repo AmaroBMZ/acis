@@ -4,7 +4,7 @@ import com.proyecto.acis.data.Usuario
 
 data class SesionAutenticada(val usuario: Usuario, val token: String? = null)
 
-/** Contrato del acceso local. La sesión no necesita conocer SQLite ni consultas SQL. */
+/** Contrato compartido por el acceso local y auth-users. La autenticación local puede devolver una sesión sin token. */
 interface AutenticacionRepository {
     suspend fun preparar()
     suspend fun autenticar(correo: String, clave: String): SesionAutenticada?

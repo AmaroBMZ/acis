@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.screens.ordenes
+// Resume el pronóstico y sus alertas durante la planificación.
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

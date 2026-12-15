@@ -1,4 +1,5 @@
 package com.proyecto.acis.data
+// Representa cuentas, perfiles y datos de acceso locales.
 
 import java.security.MessageDigest
 import java.security.SecureRandom

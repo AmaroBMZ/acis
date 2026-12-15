@@ -22,15 +22,17 @@ class UsuariosViewModelTest {
         override val usuarios = MutableStateFlow<List<Usuario>>(emptyList())
         var llamadas = 0
         var falla = false
+        var cargaCorrecta = true
+        var accesoCorrecto = true
         var correoRecibido = ""
         var resultado = ResultadoRegistro.CREADO
-        override suspend fun cargar(token: String) = true
+        override suspend fun cargar(token: String) = cargaCorrecta
         override suspend fun registrar(actor: String, token: String, rut: String, nombre: String, correo: String, perfil: Perfil, clave: String): ResultadoRegistro {
             llamadas++; correoRecibido = correo
             check(!falla)
             return resultado
         }
-        override suspend fun actualizarAcceso(actor: String, token: String, correo: String, perfil: Perfil, activo: Boolean): Boolean { llamadas++; return true }
+        override suspend fun actualizarAcceso(actor: String, token: String, correo: String, perfil: Perfil, activo: Boolean): Boolean { llamadas++; return accesoCorrecto }
     }
     @Before fun preparar() { Dispatchers.setMain(dispatcher); sesion.actualizar(admin, "token-demo"); fuente.usuarios.value = listOf(admin) }
     @After fun limpiar() { Dispatchers.resetMain() }
@@ -94,5 +96,41 @@ class UsuariosViewModelTest {
         assertTrue(ValidadorUsuario.validar("Ana", "ana@acis.cl", "abcdefgh", "abcdefgh").containsKey("clave"))
         assertTrue(ValidadorUsuario.validar("Ana", "ana@acis.cl", "12345678", "12345678").containsKey("clave"))
         assertTrue(ValidadorUsuario.validar("Ana", "ana@acis.cl", "Abc12345", "Abc12346").containsKey("confirmacion"))
+    }
+
+    @Test fun resultadosDeRegistroConservanElFormulario() = runTest(dispatcher) {
+        val vm = UsuariosViewModel(fuente, sesion)
+        for (resultado in listOf(ResultadoRegistro.NOMBRE_TECNICO_DUPLICADO, ResultadoRegistro.NO_AUTORIZADO, ResultadoRegistro.DATOS_INVALIDOS)) {
+            fuente.resultado = resultado
+            var guardado = true
+            registrar(vm) { guardado = it }
+            advanceUntilIdle()
+            assertFalse(guardado)
+            if (resultado == ResultadoRegistro.NOMBRE_TECNICO_DUPLICADO) assertNotNull(vm.errores["nombre"])
+            else assertNotNull(vm.errorGeneral)
+        }
+        vm.limpiarErrores()
+        assertTrue(vm.errores.isEmpty())
+        assertNull(vm.errorGeneral)
+    }
+
+    @Test fun fallosDeCargaYAccesoSeMuestran() = runTest(dispatcher) {
+        val destino = Usuario("tecnico@acis.cl", "Técnico", Perfil.TECNICO)
+        fuente.usuarios.value = listOf(admin, destino)
+        fuente.cargaCorrecta = false
+        val vm = UsuariosViewModel(fuente, sesion)
+        vm.refrescar()
+        advanceUntilIdle()
+        assertNotNull(vm.errorGeneral)
+        fuente.accesoCorrecto = false
+        var guardado = true
+        vm.actualizarAcceso(destino.correo, Perfil.TECNICO, false) { guardado = it }
+        advanceUntilIdle()
+        assertFalse(guardado)
+        assertNotNull(vm.errorGeneral)
+        fuente.accesoCorrecto = true
+        vm.actualizarAcceso(destino.correo, Perfil.TECNICO, false) { guardado = it }
+        advanceUntilIdle()
+        assertTrue(guardado)
     }
 }

@@ -2,9 +2,9 @@ package com.proyecto.acis.domain
 
 import com.proyecto.acis.data.*
 
-/** La identidad autenticada determina el acceso, no un selector visual de perfiles. */
+/** Reglas de visibilidad de la app para la cuenta activa. El backend vuelve a comprobar el acceso en sus endpoints. */
 object PermisosOt {
-    // Las OTs remotas guardan correo del técnico; acepta también el nombre usado por semillas locales.
+    // Las asignaciones de equipo se comparan por correo. La asignación individual admite el nombre usado en datos locales antiguos.
     fun puedeVer(usuario: Usuario?, orden: OrdenTrabajo): Boolean {
         if (usuario == null || !usuario.activo) return false
         return when (usuario.perfil) {

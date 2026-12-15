@@ -1,4 +1,5 @@
 package com.proyecto.acis.data
+// Adapta la autenticación al almacenamiento local existente.
 
 import com.proyecto.acis.domain.AutenticacionRepository
 import com.proyecto.acis.domain.SesionAutenticada

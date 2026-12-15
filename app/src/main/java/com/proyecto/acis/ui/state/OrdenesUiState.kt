@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.state
+// Agrupa los formularios y mensajes de la pantalla de órdenes.
 
 import com.proyecto.acis.data.OrdenTrabajo
 import com.proyecto.acis.data.Usuario

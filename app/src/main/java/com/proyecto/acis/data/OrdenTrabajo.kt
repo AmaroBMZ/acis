@@ -1,4 +1,5 @@
 package com.proyecto.acis.data
+// Representa una orden de trabajo y sus estados de ejecución.
 
 /**
  * Perfiles de usuario disponibles en la demostración local de ACIS.

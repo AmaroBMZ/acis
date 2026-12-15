@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.state
+// Representa la carga, los datos y los errores del clima.
 
 import com.proyecto.acis.domain.ClimaActual
 import com.proyecto.acis.domain.PronosticoClima

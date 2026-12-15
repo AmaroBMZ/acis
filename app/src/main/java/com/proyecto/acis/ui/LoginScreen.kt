@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui
+// Presenta el acceso y las acciones de recuperación de cuenta.
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState

@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui
+// Presenta la edición del perfil y su validación visual.
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

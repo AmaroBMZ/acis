@@ -1,4 +1,5 @@
 package com.proyecto.acis.domain
+// Verifica el cálculo del estado del plazo programado.
 
 import com.proyecto.acis.data.OrdenTrabajo
 import org.junit.Assert.assertEquals

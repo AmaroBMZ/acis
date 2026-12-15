@@ -47,7 +47,6 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
         crearColaSync(db)
     }
 
-    // Actualización progresiva del esquema de la base de datos
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Son if independientes: una instalación antigua necesita aplicar todos los pasos que le faltan.
         if (oldVersion < 2) {
@@ -106,6 +105,7 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
             put("creadoEn", System.currentTimeMillis())
         })
 
+    // El ID de inserción mantiene el orden de registro de la cola incluso si cambia el reloj del teléfono.
     fun leerOperacionesPendientes(): List<OperacionPendiente> = readableDatabase.query(
         "operaciones_pendientes", null, null, null, null, null, "id ASC",
     ).use { cursor -> buildList {
@@ -161,7 +161,7 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
                 !com.proyecto.acis.domain.PermisosUsuarios.puedeGestionar(actor) -> com.proyecto.acis.domain.ResultadoRegistro.NO_AUTORIZADO
                 com.proyecto.acis.domain.ValidadorUsuario.validar(nombre, email, clave, clave).isNotEmpty() -> com.proyecto.acis.domain.ResultadoRegistro.DATOS_INVALIDOS
                 cuentas.any { it.correo.equals(email, ignoreCase = true) } -> com.proyecto.acis.domain.ResultadoRegistro.CORREO_DUPLICADO
-                // Las OT actuales identifican técnicos por nombre: evita compartir su identidad accidentalmente.
+                // Las órdenes locales antiguas pueden identificar al técnico por nombre. La unicidad evita que dos cuentas coincidan con la misma asignación.
                 cuentas.any { it.nombre.equals(nombre.trim(), ignoreCase = true) && (perfil == Perfil.TECNICO || it.perfil == Perfil.TECNICO) } -> com.proyecto.acis.domain.ResultadoRegistro.NOMBRE_TECNICO_DUPLICADO
                 else -> {
                     val sal = Claves.nuevaSal()
@@ -325,7 +325,6 @@ class OrdenesDb(context: Context, nombre: String = "acis_ordenes.db") : SQLiteOp
         put("finalizadaPor", orden.finalizadaPor)
     }
 
-    // Busca la columna por nombre y convierte un valor SQL nulo en una cadena vacía.
     private fun Cursor.valor(campo: String): String = getString(getColumnIndexOrThrow(campo)).orEmpty()
     private fun Cursor.nullableLong(campo: String): Long? = getColumnIndexOrThrow(campo).let { indice ->
         if (isNull(indice)) null else getLong(indice)

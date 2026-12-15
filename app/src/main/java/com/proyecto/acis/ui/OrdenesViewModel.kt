@@ -27,14 +27,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import org.json.JSONObject
 import java.io.IOException
 
 /**
- * ViewModel que gestiona el estado de la UI y coordina las acciones del usuario
- * con la capa de repositorio y validación de dominio.
+ * Coordina los formularios y las operaciones de cada rol. Las acciones de terreno se guardan
+ * en la caché y, ante fallos de conexión, la cola conserva el envío para otro intento.
  */
 class OrdenesViewModel(
     private val repository: OrdenesRepository,
@@ -71,6 +72,7 @@ class OrdenesViewModel(
                     val aviso = _uiState.value.mensajeDetalle
                     if (aviso?.first == operacion.codigoOt && aviso.second.contains("se sincronizará")) {
                         val mensaje = when (operacion.tipo) {
+                            TipoOperacionSync.ACEPTACION -> "Aceptación sincronizada."
                             TipoOperacionSync.CHECK_IN -> "Check-in sincronizado."
                             TipoOperacionSync.INFORME -> "Informe sincronizado."
                             TipoOperacionSync.FOTO -> "Foto sincronizada."
@@ -82,9 +84,10 @@ class OrdenesViewModel(
             viewModelScope.launch {
                 sincronizador.operacionesPendientesAtencion.collect { operacion ->
                     val mensaje = when (operacion.tipo) {
-                        TipoOperacionSync.FOTO -> "Foto pendiente: la OT está cerrada en el servidor. La evidencia sigue guardada en este teléfono."
+                        TipoOperacionSync.ACEPTACION -> "Aceptación pendiente de revisión. Se conserva en este teléfono."
+                        TipoOperacionSync.FOTO -> "Foto pendiente de revisión. La evidencia se conserva en este teléfono."
                         TipoOperacionSync.INFORME -> "Informe pendiente: el servidor rechazó la operación por el estado actual de la OT. Los datos siguen guardados en este teléfono."
-                        TipoOperacionSync.CHECK_IN -> "Check-in pendiente: el servidor rechazó la operación por el estado actual de la OT. Los datos siguen guardados en este teléfono."
+                        TipoOperacionSync.CHECK_IN -> "Check-in pendiente de revisión. Los datos se conservan en este teléfono."
                     }
                     _uiState.value = _uiState.value.copy(mensajeDetalle = operacion.codigoOt to mensaje)
                 }
@@ -107,15 +110,17 @@ class OrdenesViewModel(
                 }
             }
             viewModelScope.launch {
-                sesion.token.collect { token ->
+                sesion.token.collectLatest { token ->
                     if (!token.isNullOrBlank()) {
                     _uiState.value = _uiState.value.copy(ordenesRemotasCargadas = false)
                         try {
                             repository.cargar()
+                            // Intenta enviar los cambios de terreno antes de descargar el listado del servidor.
                             sincronizadorOffline?.sincronizarAntesDeRefrescar()
-                            remoto.cargar(token)
+                            try { remoto.cargar(token) } catch (cancelada: CancellationException) { throw cancelada } catch (_: Exception) { /* El directorio está restringido para algunos roles. */ }
                             val lista = ordenesRemotas?.listar(token)?.map { it.aDominio() }
                         if (lista != null) {
+                            if (sesion.token.value != token) return@collectLatest
                             repository.reemplazarDesdeServidor(lista)
                             _uiState.value = _uiState.value.copy(ordenesRemotasCargadas = true)
                         }
@@ -154,94 +159,30 @@ class OrdenesViewModel(
 
     val perfil: Perfil get() = usuario?.perfil ?: Perfil.PLANIFICADOR
 
-    fun formularioDetalle(orden: OrdenTrabajo): FormularioDetalle {
-        val existente = _uiState.value.formulariosDetalle[orden.id]
-        if (existente != null) return existente
-        val inicial =
-            FormularioDetalle(
-                diagnostico = orden.diagnostico,
-                actividad = orden.actividad,
-                materiales = orden.materiales,
-            )
-        _uiState.value = _uiState.value.copy(
-            formulariosDetalle = _uiState.value.formulariosDetalle + (orden.id to inicial),
-        )
-        return inicial
-    }
-
-    fun cambiarDiagnostico(id: String, valor: String) = cambiarDetalle(id) { it.copy(diagnostico = valor) }
-    fun cambiarActividad(id: String, valor: String) = cambiarDetalle(id) { it.copy(actividad = valor) }
-    fun cambiarMateriales(id: String, valor: String) = cambiarDetalle(id) { it.copy(materiales = valor) }
-    fun cambiarObservacion(id: String, valor: String) = cambiarDetalle(id) { it.copy(observacion = valor) }
-    fun cambiarRespuesta(id: String, valor: String) = cambiarDetalle(id) { it.copy(respuesta = valor) }
-
-    private fun cambiarDetalle(id: String, cambio: (FormularioDetalle) -> FormularioDetalle) {
-        val actual = _uiState.value.formulariosDetalle[id] ?: return
-        _uiState.value = _uiState.value.copy(
-            formulariosDetalle = _uiState.value.formulariosDetalle + (id to cambio(actual)),
-        )
-    }
-
-    val erroresCrear: ErroresCrearOt
-        get() = if (_uiState.value.mostrarErroresCrear) ValidadorOt.crear(
-            _uiState.value.datosCrear,
-            clientesActivos.map { it.correo },
-            tecnicosActivos.map { it.correo },
-            listOfNotNull(_uiState.value.datosCrear.equipoTrabajoId),
-        ) else ErroresCrearOt()
-
-    fun erroresInforme(id: String, diagnostico: String, actividad: String): ErroresInforme =
-        if (_uiState.value.ordenInformeConErrores == id) ValidadorOt.informe(diagnostico, actividad) else ErroresInforme()
-
-    fun errorObservacion(id: String, texto: String): String? =
-        if (_uiState.value.ordenObservacionConError == id) ValidadorOt.observacion(texto) else null
-
-    fun errorRespuesta(id: String, texto: String): String? =
-        if (_uiState.value.ordenRespuestaConError == id) ValidadorOt.respuesta(texto) else null
-
-    fun mensaje(ordenId: String): String =
-        _uiState.value.mensajeDetalle?.takeIf { it.first == ordenId }?.second.orEmpty()
-
-    fun cambiarCliente(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(clienteCorreo = valor)) }
-    fun cambiarTecnico(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(tecnicoCorreo = valor)) }
-    fun cambiarEquipoTrabajo(id: Long, nombre: String, tecnicos: List<String>) {
-        _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(
-            equipoTrabajoId = id, equipoTrabajoNombre = nombre, tecnicosEquipo = tecnicos,
-        ))
-    }
-    fun cambiarLocal(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(local = valor)) }
-    fun cambiarUbicacionLocal(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(ubicacionLocal = valor)) }
-    fun cambiarEquipo(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(equipo = valor)) }
-    fun cambiarDescripcion(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(descripcion = valor)) }
-    fun cambiarTipo(valor: TipoOt) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(tipo = valor)) }
-    fun cambiarPrioridad(valor: PrioridadOt) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(prioridad = valor)) }
-    fun cambiarFecha(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(fecha = valor)) }
-    fun cambiarHora(valor: String) { _uiState.value = _uiState.value.copy(datosCrear = _uiState.value.datosCrear.copy(hora = valor)) }
-
-    fun cargarParaEditar(orden: OrdenTrabajo) {
-        val partesFecha = orden.fechaProgramada.split(" ")
-        _uiState.value = _uiState.value.copy(
-            datosCrear = DatosCrearOt(
-                local = orden.local,
-                ubicacionLocal = orden.ubicacionLocal,
-                equipo = orden.equipo,
-                descripcion = orden.descripcion,
-                tipo = orden.tipo,
-                prioridad = orden.prioridad,
-                fecha = partesFecha.getOrNull(0).orEmpty(),
-                hora = partesFecha.getOrNull(1).orEmpty(),
-                clienteCorreo = orden.clienteCorreo,
-                tecnicoCorreo = usuarios.value.firstOrNull {
-                    it.perfil == Perfil.TECNICO &&
-                        (it.correo.equals(orden.tecnico, ignoreCase = true) || it.nombre.equals(orden.tecnico, ignoreCase = true))
-                }?.correo.orEmpty(),
-                equipoTrabajoId = orden.equipoTrabajoId,
-                equipoTrabajoNombre = orden.equipoTrabajoNombre,
-                tecnicosEquipo = orden.tecnicosEquipo,
-            ),
-            mostrarErroresCrear = false,
-        )
-    }
+    private val formularios = FormulariosOrdenes(_uiState, { usuarios.value }, { clientesActivos }, { tecnicosActivos })
+    val erroresCrear get() = formularios.erroresCrear
+    fun formularioDetalle(orden: OrdenTrabajo) = formularios.formularioDetalle(orden)
+    fun cambiarDiagnostico(id: String, valor: String) = formularios.cambiarDiagnostico(id, valor)
+    fun cambiarActividad(id: String, valor: String) = formularios.cambiarActividad(id, valor)
+    fun cambiarMateriales(id: String, valor: String) = formularios.cambiarMateriales(id, valor)
+    fun cambiarObservacion(id: String, valor: String) = formularios.cambiarObservacion(id, valor)
+    fun cambiarRespuesta(id: String, valor: String) = formularios.cambiarRespuesta(id, valor)
+    fun erroresInforme(id: String, diagnostico: String, actividad: String) = formularios.erroresInforme(id, diagnostico, actividad)
+    fun errorObservacion(id: String, texto: String) = formularios.errorObservacion(id, texto)
+    fun errorRespuesta(id: String, texto: String) = formularios.errorRespuesta(id, texto)
+    fun mensaje(ordenId: String) = formularios.mensaje(ordenId)
+    fun cambiarCliente(valor: String) = formularios.cambiarCliente(valor)
+    fun cambiarTecnico(valor: String) = formularios.cambiarTecnico(valor)
+    fun cambiarEquipoTrabajo(id: Long, nombre: String, tecnicos: List<String>) = formularios.cambiarEquipoTrabajo(id, nombre, tecnicos)
+    fun cambiarLocal(valor: String) = formularios.cambiarLocal(valor)
+    fun cambiarUbicacionLocal(valor: String) = formularios.cambiarUbicacionLocal(valor)
+    fun cambiarEquipo(valor: String) = formularios.cambiarEquipo(valor)
+    fun cambiarDescripcion(valor: String) = formularios.cambiarDescripcion(valor)
+    fun cambiarTipo(valor: TipoOt) = formularios.cambiarTipo(valor)
+    fun cambiarPrioridad(valor: PrioridadOt) = formularios.cambiarPrioridad(valor)
+    fun cambiarFecha(valor: String) = formularios.cambiarFecha(valor)
+    fun cambiarHora(valor: String) = formularios.cambiarHora(valor)
+    fun cargarParaEditar(orden: OrdenTrabajo) = formularios.cargarParaEditar(orden)
 
     private suspend fun actualizarOtInterno(id: String): Boolean {
         _uiState.value = _uiState.value.copy(mostrarErroresCrear = true)
@@ -332,39 +273,61 @@ class OrdenesViewModel(
     private suspend fun aceptarInterno(id: String): Boolean {
         val token = sesion.token.value ?: return false
         val remote = ordenesRemotas ?: return repository.aceptar(id)
-        return repository.guardarDesdeServidor(remote.cambiarEstado(token, id, EstadoOt.ACEPTADA).aDominio())
+        try {
+            if (sincronizadorOffline?.hayInternetValidado() == false) throw IOException("Sin conexión")
+            val guardada = repository.guardarDesdeServidor(remote.cambiarEstado(token, id, EstadoOt.ACEPTADA).aDominio())
+            if (guardada) _uiState.value = _uiState.value.copy(mensajeDetalle = id to "Orden aceptada correctamente.")
+            return guardada
+        } catch (_: IOException) {
+            val autor = usuario?.correo ?: return false
+            repository.encolarOperacion(id, TipoOperacionSync.ACEPTACION, JSONObject().put("autor", autor).toString())
+            val guardada = repository.aceptar(id)
+            if (guardada) {
+                _uiState.value = _uiState.value.copy(mensajeDetalle = id to "Orden aceptada localmente; se sincronizará al recuperar conexión.")
+                sincronizadorOffline?.intentarAhora()
+            }
+            return guardada
+        }
     }
 
     private suspend fun iniciarVisitaInterno(id: String, ubicacion: String?) {
         val token = sesion.token.value ?: throw IllegalStateException("Sesión vencida")
         val orden = ordenes.value.firstOrNull { it.id == id } ?: throw IllegalStateException("OT no disponible")
-        if (orden.estado == EstadoOt.ASIGNADA) {
-            if (!repository.aceptar(id)) {
-                throw IllegalStateException("No se pudo aceptar la OT")
-            }
-        } else if (orden.estado != EstadoOt.ACEPTADA) {
+        if (orden.estado != EstadoOt.ASIGNADA && orden.estado != EstadoOt.ACEPTADA) {
             throw IllegalStateException("La OT no está asignada para iniciar")
         }
         val autor = usuario?.correo.orEmpty()
-        if (!repository.iniciarVisita(id, ubicacion, autor)) throw IllegalStateException("No se pudo guardar el check-in local")
         var pendienteSync = false
         if (ordenesRemotas != null) {
-            if (sincronizadorOffline?.hayInternetValidado() == false) {
-                repository.encolarOperacion(id, TipoOperacionSync.CHECK_IN,
-                    JSONObject().put("ubicacion", ubicacion ?: "").toString())
+            val aceptacionPendiente = repository.operacionesPendientes().any {
+                it.codigoOt == id && it.tipo == TipoOperacionSync.ACEPTACION
+            }
+            if (aceptacionPendiente || sincronizadorOffline?.hayInternetValidado() == false) {
                 pendienteSync = true
-            } else try {
-                if (orden.estado == EstadoOt.ASIGNADA) ordenesRemotas.cambiarEstado(token, id, EstadoOt.ACEPTADA)
-                ordenesRemotas.checkIn(token, id, ubicacion)
-                refrescarDesdeServidor(id)
-            } catch (error: IOException) {
-                repository.encolarOperacion(id, TipoOperacionSync.CHECK_IN,
-                    JSONObject().put("ubicacion", ubicacion ?: "").toString())
-                pendienteSync = true
-                sincronizadorOffline?.intentarAhora()
+            } else {
+                try {
+                    if (orden.estado == EstadoOt.ASIGNADA) ordenesRemotas.cambiarEstado(token, id, EstadoOt.ACEPTADA)
+                    ordenesRemotas.checkIn(token, id, ubicacion)
+                } catch (_: IOException) {
+                    pendienteSync = true
+                }
             }
         }
-
+        if (orden.estado == EstadoOt.ASIGNADA && !repository.aceptar(id)) {
+            throw IllegalStateException("No se pudo aceptar la OT")
+        }
+        if (!repository.iniciarVisita(id, ubicacion, autor)) throw IllegalStateException("No se pudo guardar el check-in local")
+        if (pendienteSync) {
+            repository.encolarOperacion(id, TipoOperacionSync.CHECK_IN,
+                JSONObject().put("ubicacion", ubicacion ?: "").put("autor", autor)
+                    .put("fechaEvento", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.ROOT)
+                        .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())).toString())
+            sincronizadorOffline?.intentarAhora()
+        } else if (ordenesRemotas != null) {
+            try { refrescarDesdeServidor(id) }
+            catch (cancelada: CancellationException) { throw cancelada }
+            catch (_: Exception) { /* El servidor ya confirmó el check-in. */ }
+        }
         val guardado = ordenes.value.firstOrNull { it.id == id }?.estado == EstadoOt.EN_VISITA
         val msg = id to when {
             !guardado -> "No se pudo iniciar la visita."
@@ -405,7 +368,7 @@ class OrdenesViewModel(
             ordenesRemotas.subirFoto(token, id, archivo)
             refrescarDesdeServidor(id)
         } catch (error: IOException) {
-            repository.encolarOperacion(id, TipoOperacionSync.FOTO, JSONObject().put("nombre", nombre).toString())
+            repository.encolarOperacion(id, TipoOperacionSync.FOTO, JSONObject().put("nombre", nombre).put("autor", usuario?.correo.orEmpty()).toString())
             pendienteSync = true
             sincronizadorOffline?.intentarAhora()
         }
@@ -426,18 +389,23 @@ class OrdenesViewModel(
             return false
         }
         val token = sesion.token.value ?: throw IllegalStateException("Sesión vencida")
-        val guardadoLocal = repository.enviarInforme(id, diagnostico, actividad, materiales, usuario?.correo.orEmpty())
-        if (!guardadoLocal) return false
         var pendienteSync = false
-        if (ordenesRemotas != null) try {
-            ordenesRemotas.enviarInforme(token, id, diagnostico, actividad, materiales)
-            refrescarDesdeServidor(id)
-        } catch (error: IOException) {
-            repository.encolarOperacion(id, TipoOperacionSync.INFORME, JSONObject()
-                .put("diagnostico", diagnostico.trim()).put("actividad", actividad.trim())
-                .put("materiales", materiales.trim()).toString())
-            pendienteSync = true
-            sincronizadorOffline?.intentarAhora()
+        if (ordenesRemotas != null) {
+            try {
+                ordenesRemotas.enviarInforme(token, id, diagnostico, actividad, materiales)
+            } catch (error: IOException) {
+                repository.encolarOperacion(id, TipoOperacionSync.INFORME, JSONObject()
+                    .put("diagnostico", diagnostico.trim()).put("actividad", actividad.trim())
+                    .put("materiales", materiales.trim()).put("autor", usuario?.correo.orEmpty()).put("fechaEvento", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())).toString())
+                pendienteSync = true
+            }
+        }
+        if (!repository.enviarInforme(id, diagnostico, actividad, materiales, usuario?.correo.orEmpty())) return false
+        if (pendienteSync) sincronizadorOffline?.intentarAhora()
+        else if (ordenesRemotas != null) {
+            try { refrescarDesdeServidor(id) }
+            catch (cancelada: CancellationException) { throw cancelada }
+            catch (_: Exception) { /* El informe ya fue confirmado por el servidor. */ }
         }
         val guardado = ordenes.value.firstOrNull { it.id == id }?.estado == EstadoOt.PENDIENTE_CONFORMIDAD
         val msg = id to when {
@@ -551,17 +519,28 @@ class OrdenesViewModel(
         onResultado(autorizado(id, Perfil.PLANIFICADOR) && borrarInterno(id))
     }
 
+    fun limpiarErrorGeneral() {
+        _uiState.value = _uiState.value.copy(errorGeneral = null)
+    }
+
     fun aceptar(id: String) = ejecutar {
         if (!autorizado(id, Perfil.TECNICO)) return@ejecutar
         try {
-            if (!aceptarInterno(id)) _uiState.value = _uiState.value.copy(errorGeneral = "No se pudo aceptar la orden.")
+            if (!aceptarInterno(id)) {
+                _uiState.value = _uiState.value.copy(errorGeneral = "No se pudo aceptar la orden.")
+            }
         } catch (cancelada: CancellationException) {
             throw cancelada
         } catch (error: HttpException) {
+            if (error.code() == 409) {
+                try { refrescarDesdeServidor(id) }
+                catch (cancelada: CancellationException) { throw cancelada }
+                catch (_: Exception) { /* Se conserva el aviso si no se pudo actualizar la caché. */ }
+            }
             _uiState.value = _uiState.value.copy(errorGeneral = when (error.code()) {
                 401 -> "La sesión venció. Cierra sesión e inicia nuevamente."
                 403 -> "El servidor no reconoce esta OT asignada a tu cuenta. Revisa el correo del técnico asignado."
-                409 -> "El servicio rechazó aceptar esta OT (HTTP 409). Reinicia ot-gestion para cargar la transición actualizada."
+                409 -> "La orden cambió de estado y ya no se puede aceptar. Actualiza el listado."
                 else -> "El servidor rechazó aceptar la orden (HTTP ${error.code()})."
             })
         } catch (_: IOException) {

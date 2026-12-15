@@ -16,14 +16,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Obtiene las coordenadas geográficas de la ubicación aproximada del dispositivo
- * durante el check-in de una visita técnica. Retorna null si no hay permiso o señal.
+ * Adjunta una ubicación aproximada al check-in si está disponible. Reutiliza una lectura
+ * de hasta dos minutos y permite registrar la visita sin coordenadas si falla la consulta.
  */
 suspend fun obtenerUbicacionCheckIn(context: Context, esperarUbicacionNueva: Boolean = true): String? {
-    // Sin permiso de ubicación aproximada se devuelve null y la visita puede continuar sin coordenadas.
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    // Reutiliza una ubicación aproximada reciente para evitar esperar una lectura nueva en cada check-in.
     val ubicacionGuardada = runCatching {
         manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
     }.getOrNull()?.takeIf {
@@ -32,12 +30,10 @@ suspend fun obtenerUbicacionCheckIn(context: Context, esperarUbicacionNueva: Boo
     }
     // En modo sin red no espera al proveedor de ubicación; el check-in continúa con o sin coordenadas.
     if (ubicacionGuardada == null && !esperarUbicacionNueva) return null
-    // Si no hay ubicación reciente, limita la espera por una nueva lectura; el check-in puede continuar sin ella.
     val ubicacion = ubicacionGuardada ?: withTimeoutOrNull(8_000) {
         // Adapta el callback de Android a una función suspendida, sin bloquear el hilo.
         suspendCancellableCoroutine<Location?> { espera ->
             val listener = object : LocationListener {
-                // Al recibir la ubicación, retira el listener y reanuda la corutina si aún está activa.
                 override fun onLocationChanged(location: Location) {
                     runCatching { manager.removeUpdates(this) }
                     if (espera.isActive) espera.resume(location)
@@ -46,7 +42,7 @@ suspend fun obtenerUbicacionCheckIn(context: Context, esperarUbicacionNueva: Boo
             // Si se cancela la espera, deja de escuchar actualizaciones para no mantener recursos activos.
             espera.invokeOnCancellation { runCatching { manager.removeUpdates(listener) } }
             try {
-                // Usa NETWORK_PROVIDER y ubicación aproximada; no solicita GPS preciso ni seguimiento continuo.
+                // Solicita una sola lectura aproximada. Si vence la espera, la cancelación retira el listener.
                 if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                     manager.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, listener, Looper.getMainLooper())
                 } else {
@@ -61,7 +57,7 @@ suspend fun obtenerUbicacionCheckIn(context: Context, esperarUbicacionNueva: Boo
             }
         }
     }
-    // Si hay coordenadas, las formatea con punto decimal y cinco decimales.
+    // El punto decimal mantiene estable el formato de las coordenadas con cualquier idioma del teléfono.
     return ubicacion?.let { String.format(Locale.US, "%.5f, %.5f", it.latitude, it.longitude) }
 }
 

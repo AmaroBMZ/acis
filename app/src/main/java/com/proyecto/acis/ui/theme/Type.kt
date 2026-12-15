@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.theme
+// Define la tipografía utilizada por los componentes Material.
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

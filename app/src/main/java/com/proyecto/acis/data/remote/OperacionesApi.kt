@@ -1,4 +1,5 @@
 package com.proyecto.acis.data.remote
+// Declara los endpoints Retrofit de órdenes, equipos e intervenciones.
 
 import okhttp3.MultipartBody
 import retrofit2.http.Body
@@ -91,12 +92,13 @@ data class EstadoOrdenRequest(
     val respuestaTecnico: String? = null,
 )
 data class AsignacionOrdenRequest(val tecnicoAsignado: String)
-data class CheckInApiRequest(val codigoOt: String, val ubicacionCheckIn: String?)
+data class CheckInApiRequest(val codigoOt: String, val ubicacionCheckIn: String?, val fechaEvento: String? = null)
 data class InformeApiRequest(
     val codigoOt: String,
     val diagnostico: String,
     val actividad: String,
     val materiales: String,
+    val fechaEvento: String? = null,
 )
 data class IntervencionApiResponse(val codigoOt: String, val fotoEvidencia: String? = null)
 

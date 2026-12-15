@@ -1,4 +1,5 @@
 package com.proyecto.acis.data
+// Adapta la persistencia local al contrato de cuentas.
 
 import com.proyecto.acis.domain.UsuariosRepository
 

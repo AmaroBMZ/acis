@@ -1,4 +1,5 @@
 package com.proyecto.acis.data.remote
+// Construye los clientes HTTP y los convertidores de respuestas.
 
 
 import retrofit2.Retrofit

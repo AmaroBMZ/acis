@@ -1,4 +1,5 @@
 package com.proyecto.acis
+// Hospeda la interfaz Compose y recibe los eventos del ciclo de vida de Android.
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity

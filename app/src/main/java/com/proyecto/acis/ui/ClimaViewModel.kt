@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui
+// Consulta el clima y cancela pronósticos que dejaron de ser necesarios.
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

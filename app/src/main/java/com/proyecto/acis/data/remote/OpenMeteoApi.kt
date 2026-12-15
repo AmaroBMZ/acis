@@ -1,4 +1,5 @@
 package com.proyecto.acis.data.remote
+// Declara las consultas Retrofit al servicio meteorológico público.
 
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory

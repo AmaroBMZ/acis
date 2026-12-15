@@ -1,5 +1,6 @@
 import java.util.Properties
 import org.gradle.testing.jacoco.tasks.JacocoReport
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 
 plugins {
     alias(libs.plugins.android.application)
@@ -39,6 +40,8 @@ android {
         create("releaseLocal") {
             if (hasReleaseSigning) {
                 storeFile = rootProject.file(signingProperties.getProperty("storeFile"))
+                // El almacén local puede ser JKS o PKCS12 y conserva la misma identidad de firma.
+                storeType = if (signingProperties.getProperty("storeFile").endsWith(".jks", ignoreCase = true)) "JKS" else "PKCS12"
                 storePassword = signingProperties.getProperty("storePassword")
                 keyAlias = signingProperties.getProperty("keyAlias")
                 keyPassword = signingProperties.getProperty("keyPassword")
@@ -91,12 +94,54 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     testImplementation(libs.junit)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
+    testImplementation("org.mockito:mockito-core:5.21.0")
+    testImplementation("org.json:json:20250517")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// La cobertura JVM usa únicamente el archivo generado por la ejecución actual de pruebas unitarias.
+// Incluye reglas, ViewModels y repositorios. La interfaz Compose y los adaptadores de Android
+// se revisan mediante pruebas instrumentadas y recorridos en el dispositivo.
+tasks.register<JacocoReport>("jacocoUnitLogicReport") {
+    group = "verification"
+    description = "Cobertura de la lógica de negocio mediante pruebas JVM, sin datos de dispositivos."
+    dependsOn("testDebugUnitTest")
+    val build = layout.buildDirectory
+    executionData.from(build.file("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"))
+    val patrones = listOf(
+        "**/domain/**", "**/ui/FormulariosOrdenes*", "**/ui/*ViewModel*", "**/data/*Repository*",
+        "**/data/OfflineSyncCoordinator*", "**/data/Claves*", "**/session/SesionActual*",
+    )
+    classDirectories.from(fileTree(build.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")) {
+        include(patrones)
+    })
+    sourceDirectories.from(files("src/main/java"))
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(false)
+    }
+}
+
+// Reutiliza exactamente las clases y los datos del informe de lógica.
+val informeLogica = tasks.named<JacocoReport>("jacocoUnitLogicReport")
+tasks.register<JacocoCoverageVerification>("jacocoUnitLogicVerify") {
+    group = "verification"
+    description = "Comprueba el mínimo de cobertura de lógica indicado en la pauta."
+    dependsOn(informeLogica)
+    executionData.from(informeLogica.map { it.executionData })
+    classDirectories.from(informeLogica.map { it.classDirectories })
+    violationRules {
+        rule {
+            limit { counter = "LINE"; minimum = "0.80".toBigDecimal() }
+            limit { counter = "INSTRUCTION"; minimum = "0.80".toBigDecimal() }
+        }
+    }
 }
 
 // Report unificado: JaCoCo conserva en reportes distintos los .exec JVM y .ec del dispositivo.

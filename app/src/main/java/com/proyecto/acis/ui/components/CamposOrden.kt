@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.components
+// Reutiliza campos y mensajes de validación de órdenes.
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

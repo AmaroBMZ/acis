@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.screens.ordenes
+// Presenta las acciones, evidencias e informes de una orden.
 
 import android.content.ActivityNotFoundException
 import android.Manifest
@@ -86,6 +87,15 @@ internal fun DetalleOrden(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    // Los errores de las acciones deben ser visibles aunque el detalle esté desplazado.
+    uiState.errorGeneral?.let { error ->
+        AlertDialog(
+            onDismissRequest = { viewModel.limpiarErrorGeneral() },
+            title = { Text("No se pudo completar la acción") },
+            text = { Text(error) },
+            confirmButton = { TextButton(onClick = { viewModel.limpiarErrorGeneral() }) { Text("Entendido") } },
+        )
+    }
     LaunchedEffect(orden.id) { viewModel.formularioDetalle(orden) }
     // Esta corutina pertenece a la pantalla: salir de composición cancela su búsqueda pendiente.
     val scopeUbicacion = rememberCoroutineScope()
@@ -425,9 +435,6 @@ internal fun DetalleOrden(
                     }
                 }
             }
-        }
-        viewModel.errorGeneral?.let { error ->
-            item { Text(error, color = MaterialTheme.colorScheme.error) }
         }
         if (mensaje.isNotBlank()) item { Text(mensaje, color = MaterialTheme.colorScheme.primary) }
     }

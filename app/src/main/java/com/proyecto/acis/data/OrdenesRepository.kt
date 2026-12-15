@@ -2,6 +2,7 @@ package com.proyecto.acis.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -14,10 +15,14 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Repositorio encargado de sincronizar el estado reactivo en memoria (StateFlow)
- * con la base de datos local SQLite y los archivos de fotos de evidencia.
+ * Mantiene la caché de órdenes en SQLite y publica las escrituras confirmadas mediante StateFlow.
+ * Las fotos se guardan aparte en el directorio privado de la aplicación.
  */
-class OrdenesRepository(context: Context, private val database: OrdenesDb = OrdenesDb(context)) {
+class OrdenesRepository(
+    context: Context,
+    private val database: OrdenesDb = OrdenesDb(context),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
     // Almacén antiguo: se consulta únicamente para importar órdenes de versiones previas.
     private val preferences = context.getSharedPreferences("acis_ordenes_locales", Context.MODE_PRIVATE)
     private val fotos = File(context.filesDir, "evidencias")
@@ -35,10 +40,9 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         _usuarios.value = database.leerUsuarios()
     }
     private fun autenticarInterno(correo: String, clave: String): Usuario? = database.autenticar(correo, clave)
-    // Libera la conexión cuando termina el ViewModel y ya no quedan sus tareas pendientes.
+    // La conexión es compartida por la aplicación y solo se debe cerrar cuando ningún consumidor la utilice.
     fun cerrar() = database.close()
 
-    // Crea una nueva Orden de Trabajo
     private fun crearInterno(
         local: String,
         ubicacionLocal: String,
@@ -81,7 +85,6 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         return id
     }
 
-    // Actualiza los datos principales de una Orden de Trabajo existente (CRUD - Update)
     private fun actualizarDatosInterno(
         id: String,
         local: String,
@@ -145,10 +148,12 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         val archivo = File(fotos, nombre)
         // Acepta un nombre simple y exige un archivo existente con contenido.
         if (nombre != File(nombre).name || !archivo.isFile || archivo.length() == 0L) return false
+
         val anterior = _ordenes.value.firstOrNull { it.id == id }?.fotoEvidencia.orEmpty()
         val guardado = cambiar(id, EstadoOt.EN_VISITA) { it.copy(fotoEvidencia = nombre) }
-        // Elimina la evidencia anterior únicamente después de guardar la referencia nueva.
-        if (guardado && anterior.isNotBlank() && anterior != nombre) File(fotos, anterior).delete()
+        if (guardado && anterior != nombre) eliminarFotoSinReferencia(anterior)
+        // Las evidencias anteriores se conservan mientras puedan estar pendientes.
+        // Las fotos anteriores pueden seguir referenciadas por la cola sin conexión.
         return guardado
     }
 
@@ -192,13 +197,10 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
     private fun borrarInterno(id: String): Boolean {
         val actual = _ordenes.value.firstOrNull { it.id == id } ?: return false
         if (!database.borrar(id)) return false
-        if (actual.fotoEvidencia.isNotBlank()) {
-            File(fotos, actual.fotoEvidencia).delete()
-        }
         _ordenes.value = _ordenes.value.filterNot { it.id == id }
+        eliminarFotoSinReferencia(actual.fotoEvidencia)
         return true
     }
-
     // Centraliza las transiciones: exige el estado de origen antes de aplicar la función cambio.
     private fun cambiar(id: String, estadoRequerido: EstadoOt, cambio: (OrdenTrabajo) -> OrdenTrabajo): Boolean {
         val actual = _ordenes.value.firstOrNull { it.id == id && it.estado == estadoRequerido } ?: return false
@@ -223,7 +225,7 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
             return anteriores
         }
         // Inicializar datos semilla para demostración interactiva
-        val semillas = obtenerOrdenesSemilla()
+        val semillas = OrdenesSemilla.obtenerOrdenesSemilla()
         check(database.guardarTodas(semillas)) { "No se pudieron guardar las órdenes iniciales" }
         return semillas
     }
@@ -267,122 +269,6 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
         emptyList()
     }
 
-    // Genera órdenes de ejemplo cubriendo cada estado del flujo de ACIS
-    private fun obtenerOrdenesSemilla(): List<OrdenTrabajo> {
-        val baseTime = System.currentTimeMillis()
-        return listOf(
-            OrdenTrabajo(
-                clienteCorreo = CuentasPrueba.CLIENTE,
-                id = "OT-1001",
-                local = "Mall Plaza Vespucio · Local 210",
-                equipo = "Rooftop Carrier 15 TR",
-                descripcion = "Equipo no enfría adecuadamente la zona de cajas. Ruido inusual en compresor.",
-                fechaProgramada = "28/10/2026 10:00",
-                tipo = TipoOt.CORRECTIVA,
-                prioridad = PrioridadOt.ALTA,
-                estado = EstadoOt.CREADA,
-                ultimaActualizacion = baseTime,
-            ),
-            OrdenTrabajo(
-                clienteCorreo = CuentasPrueba.CLIENTE,
-                id = "OT-1002",
-                local = "Supermercado Unimarc · Providencia",
-                equipo = "Cámara Frigorífica de Lácteos Bitzer",
-                descripcion = "Mantención preventiva trimestral y medición de presión R404A.",
-                fechaProgramada = "28/10/2026 11:30",
-                tipo = TipoOt.PREVENTIVA,
-                prioridad = PrioridadOt.MEDIA,
-                estado = EstadoOt.ASIGNADA,
-                tecnico = TECNICO_DEMO,
-                ultimaActualizacion = baseTime + 1,
-            ),
-            OrdenTrabajo(
-                clienteCorreo = CuentasPrueba.CLIENTE,
-                id = "OT-1003",
-                local = "Banco Chile · Ahumada 140",
-                equipo = "Chiller Fancoil 30 TR",
-                descripcion = "Revisión de fuga de refrigerante y limpieza de condensador.",
-                fechaProgramada = "28/10/2026 14:00",
-                tipo = TipoOt.CORRECTIVA,
-                prioridad = PrioridadOt.ALTA,
-                estado = EstadoOt.ACEPTADA,
-                tecnico = TECNICO_DEMO,
-                ultimaActualizacion = baseTime + 2,
-            ),
-            OrdenTrabajo(
-                clienteCorreo = CuentasPrueba.CLIENTE,
-                id = "OT-1004",
-                local = "Clínica Indisa · Pabellón 3",
-                equipo = "Unidad Manejadora de Aire (UMA) Trane",
-                descripcion = "Calibración de termostato digital y cambio de correas de ventilador.",
-                fechaProgramada = "28/10/2026 09:00",
-                tipo = TipoOt.PREVENTIVA,
-                prioridad = PrioridadOt.ALTA,
-                estado = EstadoOt.EN_VISITA,
-                tecnico = TECNICO_DEMO,
-                checkIn = "28/10/2026 09:15",
-                ubicacionCheckIn = "-33.4372, -70.6506",
-                ultimaActualizacion = baseTime + 3,
-            ),
-            OrdenTrabajo(
-                clienteCorreo = CuentasPrueba.CLIENTE,
-                id = "OT-1005",
-                local = "Restaurante La Mar · Vitacura",
-                equipo = "Visicooler Industrial Mantenimiento",
-                descripcion = "Carga de gas refrigerante R134a y limpieza de evaporador.",
-                fechaProgramada = "27/10/2026 16:00",
-                tipo = TipoOt.CORRECTIVA,
-                prioridad = PrioridadOt.MEDIA,
-                estado = EstadoOt.PENDIENTE_CONFORMIDAD,
-                tecnico = TECNICO_DEMO,
-                checkIn = "27/10/2026 16:10",
-                checkOut = "27/10/2026 18:00",
-                diagnostico = "Presión baja por pequeña fuga en válvula de servicio.",
-                actividad = "Se reemplazó válvula Schrader, se presurizó y realizó carga completa de gas R134a.",
-                materiales = "1x Válvula Schrader, 2.5 kg Gas R134a",
-                ultimaActualizacion = baseTime + 4,
-            ),
-            OrdenTrabajo(
-                clienteCorreo = CuentasPrueba.CLIENTE,
-                id = "OT-1006",
-                local = "Centro Logístico Pudahuel · Bodega 5",
-                equipo = "Condensador Exterior Evaporativo 50 TR",
-                descripcion = "Limpieza química de serpentines exteriores.",
-                fechaProgramada = "26/10/2026 15:00",
-                tipo = TipoOt.PREVENTIVA,
-                prioridad = PrioridadOt.BAJA,
-                estado = EstadoOt.OBSERVADA,
-                tecnico = TECNICO_DEMO,
-                checkIn = "26/10/2026 15:10",
-                checkOut = "26/10/2026 17:00",
-                diagnostico = "Serpentín obstruido por polvo y suciedad ambiental.",
-                actividad = "Lavado con hidrolavadora y producto desincrustante.",
-                materiales = "2L Limpiador alcalino",
-                observacionCliente = "El equipo funciona bien, pero falta adjuntar la medición de consumo eléctrico (amperaje).",
-                ultimaActualizacion = baseTime + 5,
-            ),
-            OrdenTrabajo(
-                clienteCorreo = CuentasPrueba.CLIENTE,
-                id = "OT-1007",
-                local = "Oficinas Enel · Torre B Piso 4",
-                equipo = "Sistema VRV Daikin Mantenimiento Anual",
-                descripcion = "Mantenimiento integral anual del sistema de climatización.",
-                fechaProgramada = "25/10/2026 09:00",
-                tipo = TipoOt.PREVENTIVA,
-                prioridad = PrioridadOt.BAJA,
-                estado = EstadoOt.CERRADA,
-                tecnico = TECNICO_DEMO,
-                checkIn = "25/10/2026 09:10",
-                checkOut = "25/10/2026 13:00",
-                diagnostico = "Unidades interiores y exterior en óptimo estado operacional.",
-                actividad = "Limpieza de filtros, verificación de presiones y reapriete de conexiones eléctricas.",
-                materiales = "Filtros lavables, limpiador dieléctrico",
-                fechaConformidad = "25/10/2026 13:15",
-                ultimaActualizacion = baseTime + 6,
-            ),
-        )
-    }
-
     companion object {
         const val TECNICO_DEMO = "Técnico demo"
 
@@ -393,21 +279,30 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
     // IO evita bloquear Compose; Mutex serializa lecturas/modificaciones de la lista y SQLite.
     private val mutex = Mutex()
     // Función genérica: devuelve el resultado de la acción, ejecutada en IO y protegida por Mutex.
-    private suspend fun <T> enIo(accion: () -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> enIo(accion: () -> T): T = withContext(ioDispatcher) {
         mutex.withLock { accion() }
     }
     // API suspendida del repositorio: todas estas entradas pasan por enIo para serializar el acceso.
     suspend fun cargar() = enIo { cargarInterno() }
-    /** Sustituye la caché por la respuesta del backend y conserva el nombre local de las fotos. */
+    /** Aplica el listado de la sesión actual. Retira las órdenes ausentes y conserva las referencias locales de las fotos de las órdenes que siguen visibles. */
     suspend fun reemplazarDesdeServidor(ordenesServidor: List<OrdenTrabajo>): Boolean = enIo {
         val porId = ordenesServidor.associateBy { it.id }
         _ordenes.value.filter { it.id !in porId }.forEach { obsoleta ->
             database.borrar(obsoleta.id)
-            if (obsoleta.fotoEvidencia.isNotBlank()) File(fotos, obsoleta.fotoEvidencia).delete()
+            // Las evidencias pueden estar pendientes en la cola de otra sesión.
         }
+        val pendientes = database.leerOperacionesPendientes()
+            .filter { it.tipo in setOf(TipoOperacionSync.ACEPTACION, TipoOperacionSync.CHECK_IN, TipoOperacionSync.INFORME) }
+            .map { it.codigoOt }.toSet()
         val sincronizadas = ordenesServidor.map { remota ->
             val local = _ordenes.value.firstOrNull { it.id == remota.id }
-            remota.copy(fotoEvidencia = local?.fotoEvidencia?.takeIf { it.isNotBlank() } ?: remota.fotoEvidencia)
+            // Conserva el avance local hasta enviar las operaciones pendientes de esta OT.
+            val etapas = listOf(EstadoOt.CREADA, EstadoOt.ASIGNADA, EstadoOt.ACEPTADA, EstadoOt.EN_VISITA, EstadoOt.PENDIENTE_CONFORMIDAD)
+            val base = local?.takeIf {
+                val etapaRemota = etapas.indexOf(remota.estado)
+                remota.id in pendientes && etapaRemota >= 0 && etapas.indexOf(it.estado) > etapaRemota
+            } ?: remota
+            base.copy(fotoEvidencia = local?.fotoEvidencia?.takeIf { it.isNotBlank() } ?: base.fotoEvidencia)
         }
         val guardadas = sincronizadas.all { guardarEnBase(it) }
         if (guardadas) _ordenes.value = sincronizadas
@@ -469,9 +364,28 @@ class OrdenesRepository(context: Context, private val database: OrdenesDb = Orde
     suspend fun aprobar(id: String) = enIo { aprobarInterno(id) }
     suspend fun borrar(id: String) = enIo { borrarInterno(id) }
 
+    /** Persiste el envío pendiente para que pueda reintentarse después de cerrar y volver a abrir la app. */
     suspend fun encolarOperacion(codigoOt: String, tipo: TipoOperacionSync, payload: String) = enIo {
         database.encolarOperacion(codigoOt, tipo, payload)
     }
     suspend fun operacionesPendientes() = enIo { database.leerOperacionesPendientes() }
-    suspend fun completarOperacion(id: Long) = enIo { database.completarOperacion(id) }
+    suspend fun completarOperacion(id: Long) = enIo {
+        val operacion = database.leerOperacionesPendientes().firstOrNull { it.id == id }
+        val completada = database.completarOperacion(id)
+        if (completada && operacion?.tipo == TipoOperacionSync.FOTO) {
+            val nombre = runCatching { org.json.JSONObject(operacion.payload).optString("nombre") }.getOrDefault("")
+            eliminarFotoSinReferencia(nombre)
+        }
+        completada
+    }
+
+    private fun eliminarFotoSinReferencia(nombre: String) {
+        if (nombre.isBlank() || nombre != File(nombre).name) return
+        if (_ordenes.value.any { it.fotoEvidencia == nombre }) return
+        val pendiente = database.leerOperacionesPendientes().any {
+            it.tipo == TipoOperacionSync.FOTO &&
+                runCatching { org.json.JSONObject(it.payload).optString("nombre") == nombre }.getOrDefault(true)
+        }
+        if (!pendiente) File(fotos, nombre).delete()
+    }
 }

@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.navigation
+// Conecta la navegación con las pantallas y sus ViewModels.
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition

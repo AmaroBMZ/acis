@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.screens.ordenes
+// Presenta los equipos y sus integrantes según el perfil.
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

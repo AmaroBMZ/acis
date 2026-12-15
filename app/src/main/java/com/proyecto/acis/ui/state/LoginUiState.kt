@@ -1,4 +1,5 @@
 package com.proyecto.acis.ui.state
+// Representa el estado visible del inicio de sesión.
 
 import com.proyecto.acis.data.Usuario
 

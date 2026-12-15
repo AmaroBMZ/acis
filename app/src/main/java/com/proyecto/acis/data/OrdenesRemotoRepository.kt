@@ -1,4 +1,5 @@
 package com.proyecto.acis.data
+// Envía órdenes, intervenciones y evidencias al backend.
 
 import com.proyecto.acis.data.remote.ApiClient
 import com.proyecto.acis.data.remote.CheckInApiRequest
@@ -84,6 +85,12 @@ class OrdenesRemotoRepository(
     }
 
     suspend fun borrar(token: String, codigoOt: String) = api.borrar(bearer(token), codigoOt)
+
+    suspend fun checkInEnFecha(token: String, codigoOt: String, ubicacion: String?, fecha: String) =
+        intervencionesApi.checkIn(bearer(token), CheckInApiRequest(codigoOt, ubicacion, fecha))
+
+    suspend fun informeEnFecha(token: String, codigoOt: String, diagnostico: String, actividad: String, materiales: String, fecha: String) =
+        intervencionesApi.informe(bearer(token), InformeApiRequest(codigoOt, diagnostico, actividad, materiales, fecha))
 
     private fun bearer(token: String) = "Bearer $token"
 }

@@ -1,4 +1,5 @@
 package com.proyecto.acis
+// Comprueba las restricciones de administración de cuentas.
 
 import com.proyecto.acis.data.*
 import com.proyecto.acis.domain.PermisosUsuarios
